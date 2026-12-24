@@ -305,6 +305,7 @@ body {
 }
 
 .hb_good{ background: #e3f3d8; }
+.hb_unsure{ background: #fbeeb4; }
 .hb_bad{ background: #f8d5c8; }
 
 .hb_title{

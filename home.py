@@ -244,7 +244,11 @@ def website_checks(url, host, signals):
        rows['Domain age'] = check('Domain age', 'pass', f"{base_domain(host)} registered in {registered.year}",
                                   f"{base_domain(host)} since {registered.year}")
 
-   if urlparse(url or "").scheme == 'https':
+   scheme = urlparse(url or "").scheme
+   if scheme not in ('http', 'https'):
+       # typed without http(s)://, so we don't know how the site connects
+       rows['Security'] = check('Security', 'warn', "Couldn't check")
+   elif scheme == 'https':
        rows['Security'] = check('Security', 'pass', "The connection to this site is encrypted (HTTPS). Scam sites use HTTPS too, "
                                 "so this alone doesn't make a site safe.", "Valid HTTPS (scams use it too)")
    else:
@@ -617,6 +621,16 @@ def is_own_site(stripped_url):
    host = stripped_url.lower().split(':')[0].rstrip('.')
    return host == OWN_DOMAIN or host.endswith('.' + OWN_DOMAIN)
 
+# a "safe" based on the address alone only means nothing was found, not that the site is safe. Well-known sites are the
+# exception, but not shared platforms, where the address says nothing about the page
+def is_limited_check(host, page, is_safe, well_known):
+   if is_safe is not True or page['text'].strip() or page['title'].strip():
+       return False
+   if is_shared_platform(host):
+       return True
+   known_brand = any(matches_domain(host, d) for domains in BRAND_DOMAINS.values() for d in domains)
+   return not (known_brand or well_known is True)
+
 @app.route('/api/check/website', methods=['POST'])
 def check_website():
    url = request.form.get('url')
@@ -669,6 +683,8 @@ def check_website():
 
    output = data
    output['checks'] = website_checks(url, host, data.pop('signals', {}))
+   # true when we couldn't see the page and don't know the site, so the website doesn't call it safe
+   output['limited'] = is_limited_check(host, page, is_safe_in_chatgpt, data.pop('well_known', None))
    return output
 
 
@@ -807,6 +823,8 @@ def build_prompt(url: str, stripped_url: str, page: dict, findings=()) -> str:
         "Return a JSON object with these keys:\n"
         "- is_safe: boolean (see the rules above)\n"
         "- reason: string, one or two plain sentences explaining the verdict.\n"
+        "- well_known: boolean, true only if you are certain this exact domain is the official site of a widely known company, "
+        "organization or service. False for anything unfamiliar, similar-looking or uncertain.\n"
         "- registrar: string, domain registrar name.\n"
         "- domain_created: string, domain creation date.\n"
         "- domain_registrant: string, name of the domain registrant.\n"

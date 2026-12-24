@@ -699,12 +699,12 @@
             const shield = '<svg width="26" height="30" viewBox="0 0 28 32" aria-hidden="true"><path d="M14 2 L26 6 V15 C26 23 20 28 14 30 C8 28 2 23 2 15 V6 Z" fill="#cbe8b9" stroke="#2a211c" stroke-width="3" stroke-linejoin="round"/><path d="M8 16 L12.5 20.5 L20 11" fill="none" stroke="#2a211c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
             const warning = '<svg width="30" height="27" viewBox="0 0 34 30" aria-hidden="true"><path d="M17 3 L31 27 H3 Z" fill="#f8d84e" stroke="#2a211c" stroke-width="3" stroke-linejoin="round"/><path d="M17 11 V18" stroke="#2a211c" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="22.5" r="1.8" fill="#2a211c"/></svg>';
 
-            // fills the Cheztrap panel; kind is idle / loading / good / bad
+            // fills the Cheztrap panel; kind is idle / loading / good / unsure / bad
             function show(kind, title, text, meta){
                 const $body = $('#checker_result').attr('class', 'hb_popup_body hb_' + kind).empty();
                 const $title = $('<div class="hb_title">').text(title).appendTo($body);
                 if (kind === 'good') $title.prepend(shield);
-                if (kind === 'bad') $title.prepend(warning);
+                if (kind === 'bad' || kind === 'unsure') $title.prepend(warning);
                 $('<div class="hb_text">').text(text).appendTo($body);
                 if (meta) $('<div class="hb_meta">').text(meta).appendTo($body);
             }
@@ -746,11 +746,14 @@
 
                 show('loading', 'Sniffing...', 'Checking ' + url + ' for rats.');
 
-                // change to cheztrap.com
-                $.post('https://cheztrap.com/api/check/website', { url: url })
+                // same server that served this page, so localhost tests the local code
+                $.post('/api/check/website', { url: url })
                     .done(function(res){
                         const meta = [res.website_type, res.hq].filter(Boolean).join(' · ');
-                        if (res.is_safe === true) {
+                        if (res.is_safe === true && res.limited === true) {
+                            // nothing bad found, but only the address was checked
+                            show('unsure', "Couldn't fully check", "We could only check the address, not the page itself, so we can't tell you it's safe. If you open it, run the Cheztrap extension before you type or download anything.");
+                        } else if (res.is_safe === true) {
                             show('good', 'Website is Safe!', res.reason || 'Nothing suspicious here. Browse on.', meta);
                         } else {
                             show('bad', 'Rat territory', res.reason || 'This site looks malicious. Leave before you click anything.', meta);
