@@ -19,6 +19,7 @@ CORS(app)
 load_dotenv()
 openai_api_key = os.getenv("OPENAI_API_KEY")
 
+#sends prompt to OpenAI's API and returns the model's reply as a string
 def get_completion(prompt, model="gpt-4o", json_mode=False, images=None):
    # Prepare the messages for the API call; images (data URLs) are sent alongside the text when given
    content = prompt

@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 468.2 322.2">
+  <!-- Generator: Adobe Illustrator 29.6.0, SVG Export Plug-In . SVG Version: 2.1.1 Build 207)  -->
+  <defs>
+    <style>
+      .st0 {
+        isolation: isolate;
+      }
+
+      .st1 {
+        stroke: url(#linear-gradient7);
+      }
+
+      .st1, .st2, .st3, .st4, .st5, .st6, .st7, .st8, .st9, .st10, .st11, .st12, .st13 {
+        stroke-miterlimit: 10;
+        stroke-width: .2px;
+      }
+
+      .st2 {
+        stroke: url(#linear-gradient6);
+      }
+
+      .st3 {
+        stroke: url(#linear-gradient4);
+      }
+
+      .st4 {
+        stroke: url(#linear-gradient5);
+      }
+
+      .st5 {
+        stroke: url(#linear-gradient3);
+      }
+
+      .st6 {
+        stroke: url(#linear-gradient9);
+      }
+
+      .st7 {
+        stroke: url(#linear-gradient8);
+      }
+
+      .st8 {
+        stroke: url(#linear-gradient2);
+      }
+
+      .st9 {
+        stroke: url(#linear-gradient1);
+      }
+
+      .st10 {
+        stroke: url(#linear-gradient);
+      }
+
+      .st11 {
+        stroke: url(#linear-gradient11);
+      }
+
+      .st12 {
+        stroke: url(#linear-gradient12);
+      }
+
+      .st13 {
+        stroke: url(#linear-gradient10);
+      }
+    </style>
+    <linearGradient id="linear-gradient" x1="0" y1="162.9" x2="468.2" y2="162.9" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient1" x1="252.7" y1="249.5" x2="298.7" y2="249.5" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient2" x1="332.9" y1="243.9" x2="349.2" y2="243.9" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient3" x1="193.8" y1="234.1" x2="210.1" y2="234.1" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient4" x1="405.3" y1="169.3" x2="432.2" y2="169.3" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient5" x1="43.2" y1="161.7" x2="60.2" y2="161.7" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient6" x1="342.7" y1="153.9" x2="360.9" y2="153.9" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient7" x1="122.9" y1="135.6" x2="177.2" y2="135.6" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient8" x1="229.6" y1="91.1" x2="279.6" y2="91.1" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient9" x1="403.9" y1="97.9" x2="420.2" y2="97.9" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient10" x1="116.9" y1="66.9" x2="133.2" y2="66.9" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient11" x1="312.9" y1="61.3" x2="329.7" y2="61.3" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient12" x1="60.1" y1="51.8" x2="87.9" y2="51.8" gradientTransform="translate(0 324) scale(1 -1)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+  </defs>
+  <g id="Layer_2-2">
+    <g id="LEmZfo.tif">
+      <g id="Layer_0">
+        <image id="image" class="st0" width="542" height="74" transform="translate(235.9 134.7) rotate(-57.2) scale(.3 2.1)" xlink:href="ce_logo-1.png"/>
+      </g>
+    </g>
+    <g id="LEmZfo.tif-2">
+      <g id="Layer_0-2">
+        <image id="image1" data-name="image" class="st0" width="542" height="74" transform="translate(20.4 102.7) rotate(-17.7) scale(.6 2.1)" xlink:href="ce_logo-2.png"/>
+      </g>
+    </g>
+    <g id="LEmZfo.tif-3">
+      <g id="Layer_0-3">
+        <image id="image2" data-name="image" class="st0" width="542" height="74" transform="translate(16.2 121.7) rotate(-1) scale(.8 2.5)" xlink:href="ce_logo-3.png"/>
+      </g>
+    </g>
+    <g id="Layer_1-2">
+      <g>
+        <path class="st10" d="M287.4,3.8c-10.1,6.2-28.4,16.1-41.4,22.5-30.1,14.6-51,21.7-106.5,35.8-37.4,9.6-70.4,19.7-102,31.3-27.2,10-25.6,8.7-31,24.3-8.8,26-8.6,50.2.9,79.4,1.9,5.8,4,13.3,4.7,16.8,1.6,8.3.6,23.7-2.1,32.7-5.9,20.2-7.3,36.5-4.4,52.9,1.8,10.8,3.5,15.1,6.4,16.6,3,1.6,35.2,3.7,77,5.1,62.7,2.1,184,.1,252-4.1,50.1-3.1,98.2-6.9,106.1-8.6,4.5-.9,6.5-4.3,9.2-15.9,11.9-49.9,15-113.8,8.2-164-2.3-16.7-3.6-23.7-5-26.5-.7-1.4-6.4-7.5-12.7-13.5-36-34.9-65-55-105.2-72.7C325.5,8.8,300.9.1,297.1.1s-5.6,1.2-9.7,3.7ZM304.6,19.5c6.2,2.2,11.2,4.1,27.7,10.7,8.8,3.5,32.1,15.6,42.2,21.9,5.5,3.4,14.5,9.6,20,13.8,16.2,12.2,37.7,31.4,36.4,32.6-1.1,1-70.9,9.7-101.8,12.6-95.5,9-192,8.8-262.2-.5-10.2-1.4-18.9-2.5-19.3-2.5s-.6-.5-.6-1,.8-1,1.7-1,10.1-2.7,20.3-5.9c25.2-8.2,55.7-16.9,93-26.6,9.6-2.6,19.5-5.2,22-6,28.5-8.6,39.6-12.6,58.9-21.3,13-5.8,40.9-20.5,49.5-26,2.8-1.8,5.1-3.2,5.1-3.2.1,0,3.3,1.1,7.1,2.4h0ZM448.2,133.6c3,25.6,3.2,76.6.5,101-2.1,18.6-4.9,36.2-7.8,49.2l-2.1,9.1-8.2.7c-4.4.3-15.1,1.3-23.6,2-19.9,1.9-75.6,5.2-107,6.5-100.2,4-203.8,3.8-266.8-.6-7.5-.5-11.5-5.7-11.9-15.8-.5-11.5.7-19.5,5.8-37.6,2.6-9.6,3.5-25.8,2-35.6-.7-4.1-2.6-11.5-4.2-16.4-9.2-28.7-10.3-47.6-3.7-68.8,1-3.4,2.3-6.2,2.8-6.2s5.5.9,11.2,2c28.3,5.4,75.1,9.6,123.8,11,79.5,2.3,166.9-3.2,251-15.6,31.4-4.7,34.5-5.1,35.2-4.4.5.3,1.8,9.1,3,19.5h0Z"/>
+        <path class="st9" d="M267.2,57.5c-8.9,2.9-14.3,9.3-14.4,17-.3,15.3,19.3,23,36.9,14.5,6.4-3.1,8.8-7.1,8.8-14.5s-.4-6.6-2.7-9.6c-1.5-2-4.7-4.6-7.1-5.7-5.7-2.8-15.8-3.5-21.5-1.7h0ZM280.8,74c1.1.7,1,1-.3,1.5-3.8,1.4-12.1.3-10.9-1.5.7-1.1,9.5-1.2,11.2,0h0Z"/>
+        <path class="st8" d="M335.5,74.6c-1.6,1.5-2.5,3.6-2.5,5.5s.9,4,2.5,5.5c1.5,1.6,3.6,2.5,5.5,2.5s4-.9,5.5-2.5c1.6-1.5,2.5-3.6,2.5-5.5s-.9-4-2.5-5.5c-1.5-1.6-3.6-2.5-5.5-2.5s-4,.9-5.5,2.5Z"/>
+        <path class="st5" d="M200,81.9c-6.2,1.9-8.2,10.3-3.4,14.1,7.8,6.2,17.6-3.4,11.4-11.1-2-2.6-5.3-3.8-8-3Z"/>
+        <path class="st3" d="M414.6,142.1c-6.8,2.1-10.8,10-8.7,17.2,2.4,7.9,13,11.3,20.2,6.5,4.2-2.8,5.9-6,5.9-11.4s-4.4-10.8-9.8-12.3c-4.2-1.1-3.7-1.1-7.6,0Z"/>
+        <path class="st4" d="M46,156.3c-4.5,4.9-3.3,10.9,2.6,13.4,4.2,1.7,8.7.6,10.4-2.7,1.7-3,1.1-8.4-1-10.7-2.9-3-9.2-3-12,0Z"/>
+        <path class="st2" d="M345.5,163.6c-3.8,3.7-3.5,9.5.6,12.9,5.2,4.4,11.3,2.9,13.9-3.3,2.5-6.2-1.3-12.1-8-12.1s-4.7.7-6.5,2.5h0Z"/>
+        <path class="st1" d="M142.1,166.2c-11,3.2-19.1,13.4-19.1,23.9,0,7.5,6.6,16.2,14.9,19.8,5.7,2.5,17.5,2.2,23.6-.6,17-7.8,20.9-27,7.6-38.3-2.2-2-5.8-4.1-8-4.7-4.5-1.4-14.2-1.4-19-.1h0ZM159,183.6c2.8,2.5,2.5,5.1-.9,8.6-2.5,2.5-3.7,2.9-8.5,2.9-10.3,0-13.8-6.5-6.4-11.8,2.7-1.9,4.3-2.3,8.5-1.9,3.2.2,6.1,1.1,7.3,2.2h0Z"/>
+        <path class="st7" d="M245.4,210.5c-4.7,2.1-9.7,6.9-12.2,11.9-2.8,5.5-4.3,15.9-3,20.7,4.5,16.5,33.4,18.2,45.3,2.6,3.6-4.7,4.8-11.2,3.3-17.9-.9-4.3-2-6.1-6.9-10.9-3.7-3.6-7.2-6.1-9.6-6.7-5.2-1.5-13.2-1.3-16.9.3h0ZM261.4,228c2.5,2.6,2.6,7.9,0,9.8-1,.7-3.6,1.9-5.7,2.5-8.7,2.6-12.7-4.7-6.6-11.7,2.9-3.3,3.7-3.6,6.8-3.1,1.9.3,4.4,1.4,5.5,2.5Z"/>
+        <path class="st6" d="M406.6,220.2c-2,1.6-2.6,2.9-2.6,5.8,0,5.2,2.9,8.1,8,8.1s8-2.7,8-7.8-7.6-10.7-13.4-6.1Z"/>
+        <path class="st13" d="M119.5,251.6c-1.6,1.5-2.5,3.6-2.5,5.5s.9,4,2.5,5.5c1.5,1.6,3.6,2.5,5.5,2.5s4-.9,5.5-2.5c1.6-1.5,2.5-3.6,2.5-5.5s-.9-4-2.5-5.5c-1.5-1.6-3.6-2.5-5.5-2.5s-4,.9-5.5,2.5Z"/>
+        <path class="st11" d="M317.5,255.3c-3.2,1.7-4.5,3.9-4.5,7.5,0,7,7.8,10.6,13.3,6.3,3.3-2.6,4.1-6.3,2.2-10.1-2.3-4.3-7-5.9-11-3.7h0Z"/>
+        <path class="st12" d="M68.5,259.9c-9.7,4.5-11.2,16.6-2.9,23.1,5.6,4.4,14.2,3.5,18.8-1.9,9.4-11.2-2.7-27.3-15.9-21.2Z"/>
+      </g>
+    </g>
+  </g>
+</svg>
