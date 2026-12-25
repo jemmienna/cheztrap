@@ -501,7 +501,11 @@ def check_result_gmail():
         for l in links
     ) or "(no links)"
 
-    bodyText, injection_found = remove_injections(bodyText)
+    title, subject_injection = remove_injections(title) #title is the subject of the email
+    bodyText, body_injection = remove_injections(bodyText)
+    #detects if any prompt injection was found in the subject or body of the email
+    injection_found = subject_injection or body_injection 
+
     prompt = f"""You are an email security expert. Decide whether this email is phishing or a scam.
 
 Sophisticated phishing copies a real company's exact wording and branding, so do NOT trust the wording alone. Focus on evidence:
