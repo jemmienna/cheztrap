@@ -1,4 +1,4 @@
-# Cheztrap 🧀
+# Cheztrap
 
 Cheztrap checks websites and emails for scams and phishing, then explains why they look safe or risky.
 
