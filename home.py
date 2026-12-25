@@ -608,7 +608,7 @@ Respond with a JSON object with these keys:
     if data.get('prompt_injection') is True:
         checks.append(check('Prompt injection', #row name
                             'warn', #the warning icon
-                            "This email contains text that tries to trick AI checkers.", #full sentenecs, under "See details"
+                            "This email contains text that tries to trick AI checkers.", #full sentences, under "See details"
                             "Tries to trick AI")) #short text in the table, under "Verdict"
     
     is_safe, reason = data.get('is_safe'), data.get('reason')

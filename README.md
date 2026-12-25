@@ -1,3 +1,109 @@
-Requires Python 3.11
+# Cheztrap 🧀
 
-Detects whether or not a website is a scam. Be safe out there don't take risks when you got sites like these to prevent you from those consequences.
+Cheztrap checks websites and emails for scams and phishing, then explains why they look safe or risky.
+
+- **Chrome extension:** checks the page or Gmail email you have open. [Get it from the Chrome Web Store](https://chromewebstore.google.com/detail/cheztrap/nekhbkmakcoobbhgckdjakflhcdhpjjk).
+- **Website:** paste a link at [cheztrap.com](https://cheztrap.com) to check it.
+
+## How it works
+
+1. When you click the extension, it reads the open page or email and sends it to the Flask server.
+2. The server runs its own checks, such as links, attachments, sender verification (SPF, DKIM and DMARC) and domain age.
+3. GPT-4o judges the content. For websites, the address and page text are first stripped of personal details such as email addresses and long numbers.
+4. The popup shows the verdict, the reason and a table of what was checked.
+
+If a verdict has been corrected by hand in `verdict_overrides.json`, that correction is used.
+
+## Run it locally
+
+You need Python 3.11 and an [OpenAI API key](https://platform.openai.com/api-keys).
+
+```bash
+git clone https://github.com/jemmienna/cheztrap.git
+cd cheztrap
+python3.11 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+Create a file named `.env` in the project folder:
+
+```
+OPENAI_API_KEY=your-key-here
+```
+
+Start the server:
+
+```bash
+flask --app home run --port 8000
+```
+
+Then open http://127.0.0.1:8000.
+
+### Load the extension
+
+1. Go to `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `chrome_extension` folder.
+
+The extension uses the live server by default. To use your local one, change `hostname` at the top of `chrome_extension/popup.js` to `http://127.0.0.1:8000/`, then reload the extension. Change it back before publishing.
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `home.py` | The server: page routes, checks and AI prompts |
+| `chrome_extension/popup.js` | Reads the page or email and shows the result |
+| `chrome_extension/rats.js` | The "Rats caught" counter, stored only in your browser |
+| `templates/`, `static/` | The website |
+| `verdict_overrides.json` | Verdicts corrected by hand |
+| `tests/` | Email tests, including prompt injection |
+
+## API
+
+Both endpoints take form data and return JSON.
+
+| Endpoint | Checks | Main fields |
+| --- | --- | --- |
+| `POST /api/check/website` | A website | `url` (required), `pageTitle`, `pageDescription`, `pageText`, `pageForms` |
+| `POST /api/check/result/gmail` | An email | `title`, `bodyText`, `senderName`, `senderEmail`, `links`, `attachments`, `authResults`, `replyTo` |
+
+`links`, `attachments` and `pageForms` are JSON lists sent as text. For example:
+
+```bash
+curl -d "url=https://example.com" http://127.0.0.1:8000/api/check/website
+```
+
+The response includes `is_safe`, `reason` and usually `checks`, the rows shown in the results table.
+
+## Correcting a verdict
+
+Add the site or sender to `verdict_overrides.json`. Changes apply without a restart.
+
+```json
+{
+  "sites": { "example.com": { "is_safe": true, "reason": "Checked by hand." } },
+  "senders": { "scammer@gmail.com": { "is_safe": false } }
+}
+```
+
+- A site also covers its subdomains.
+- Free email domains such as `gmail.com` only work as full addresses.
+- A sender marked safe only counts if the email passes sender verification.
+
+## Tests
+
+The tests check fictional phishing and real-looking emails, with and without prompt injections. They call OpenAI, so **each run uses API credits**. No emails are sent.
+
+```bash
+python tests/baseline_test.py          # 16 emails, 3 times each
+python tests/email_injection_test.py   # a second set of 16 emails
+python tests/full_injection_test.py    # 32 injected emails, 3 times each
+```
+
+Add `--show` to either of the first two to print the emails without calling OpenAI. The baseline and full injection tests save their results in `tests/results/`.
+
+## Privacy
+
+Cheztrap only reads a page or email when you ask it to, and it doesn't save them in a database. See the [privacy policy](https://cheztrap.com/privacy) for what is collected and which services receive it.
+
+Cheztrap can make mistakes, so be careful even when something is marked safe.
