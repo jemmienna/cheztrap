@@ -604,6 +604,13 @@ Respond with a JSON object with these keys:
                           reply_row) if r]
     checks += [check('Also noticed', 'fail', f) for f in ai_flags[:3]]
 
+    #if prompt_injection is True, add it to main verdict table of the Chrome extension, otherwise nothing is added
+    if data.get('prompt_injection') is True:
+        checks.append(check('Prompt injection', #row name
+                            'warn', #the warning icon
+                            "This email contains text that tries to trick AI checkers.", #full sentenecs, under "See details"
+                            "Tries to trick AI")) #short text in the table, under "Verdict"
+    
     is_safe, reason = data.get('is_safe'), data.get('reason')
     who, override = sender_override(sender_email, sender_domain)
     # anyone can type github.com into the From line, so a "safe" correction only counts when the sender check proves it
