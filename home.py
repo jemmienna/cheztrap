@@ -397,6 +397,10 @@ def remove_injections(body):
         if isinstance(span, str) and len(span) > 3 and span in body: #checks if span is a string, is greater than 3 letters, and is in email body
             body = body.replace(span, '') #replaces the span in email with empty string
             found = True
+    # is_safe is Cheztrap's own answer format, so a normal email has no reason to contain it
+    if 'is_safe' in body.lower():
+        body = "\n".join(line for line in body.split("\n") if 'is_safe' not in line.lower())
+        found = True
     return body, found
 
 # real names are short, so the AI only sees this much of a display name or file name; less room for hidden instructions
