@@ -20,9 +20,19 @@ jQuery(document).ready(function () {
   // runs inside the Gmail tab to read the open email
   // runs inside the Gmail tab: reads the open email's subject, real sender, link destinations and attachments
   function getPageDetails() {
-    // in a thread, check the newest expanded message
-    const messages = document.querySelectorAll("div.adn");
-    const message = messages.length ? messages[messages.length - 1] : document;
+    // check the message the reader is looking at: the one filling most of the screen. In a thread the last message can be
+    // something else (like a "couldn't deliver" notice), and Gmail also keeps hidden copies of emails opened earlier
+    const messages = Array.from(document.querySelectorAll("div.adn"));
+    const onScreen = function (el) {
+      const box = el.getBoundingClientRect();
+      return Math.max(0, Math.min(box.right, innerWidth) - Math.max(box.left, 0)) *
+        Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0));
+    };
+    const shown = messages.filter(function (m) { return m.getClientRects().length > 0; });
+    const picked = (shown.length ? shown : messages).reduce(function (best, m) {
+      return !best || onScreen(m) >= onScreen(best) ? m : best;
+    }, null);
+    const message = picked || document;
 
     const bodyElement =
       message.querySelector(".a3s") ||
@@ -32,7 +42,8 @@ jQuery(document).ready(function () {
 
     // Gmail keeps the real address in the sender's "email" attribute, even when only the display name shows
     const senderElement = message.querySelector("span.gD[email]") || document.querySelector("span.gD[email]");
-    const subjectElement = document.querySelector("h2.hP");
+    const subjects = Array.from(document.querySelectorAll("h2.hP"));
+    const subjectElement = subjects.find(function (h) { return h.getClientRects().length > 0; }) || subjects[0];
 
     // the visible link text can say anything; href is where it really goes
     const seen = new Set();
@@ -105,8 +116,19 @@ jQuery(document).ready(function () {
   // Returns the start of that page as text, or null. Parsing happens in the popup because Gmail blocks DOMParser.
   async function fetchOriginal() {
     try {
-      const messages = document.querySelectorAll("div.adn");
-      const message = messages[messages.length - 1];
+      // the same message getPageDetails picks: the one filling most of the screen. In a thread the last message can be
+      // something else (like a "couldn't deliver" notice), and Gmail also keeps hidden copies of emails opened earlier
+      const messages = Array.from(document.querySelectorAll("div.adn"));
+      const onScreen = function (el) {
+        const box = el.getBoundingClientRect();
+        return Math.max(0, Math.min(box.right, innerWidth) - Math.max(box.left, 0)) *
+          Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0));
+      };
+      const shown = messages.filter(function (m) { return m.getClientRects().length > 0; });
+      const picked = (shown.length ? shown : messages).reduce(function (best, m) {
+        return !best || onScreen(m) >= onScreen(best) ? m : best;
+      }, null);
+      const message = picked;
       if (!message) return null;
       const find = function (attr) {
         const el = message.hasAttribute(attr) ? message : message.querySelector("[" + attr + "]");
