@@ -787,10 +787,17 @@ def check_website():
    print(data)
    print(type(data))
 
-   output = data
-   output['checks'] = website_checks(url, host, data.pop('signals', {}))
+   # only pass on what we chose to show. Company facts like founders, headquarters or traffic would come from the AI's
+   # memory, and it makes them up for sites it doesn't know
+   well_known = data.get('well_known')
+   output = {'is_safe': is_safe_in_chatgpt, 'reason': reason_in_chatgpt}
+   if data.get('website_type'):
+       output['website_type'] = data['website_type']
+   if well_known is True and data.get('fun_fact'):
+       output['fun_fact'] = data['fun_fact']
+   output['checks'] = website_checks(url, host, data.get('signals'))
    # true when we couldn't see the page and don't know the site, so the website doesn't call it safe
-   output['limited'] = is_limited_check(host, page, is_safe_in_chatgpt, data.pop('well_known', None))
+   output['limited'] = is_limited_check(host, page, is_safe_in_chatgpt, well_known)
    return output
 
 
@@ -931,19 +938,9 @@ def build_prompt(url: str, stripped_url: str, page: dict, findings=()) -> str:
         "- reason: string, one or two plain sentences explaining the verdict.\n"
         "- well_known: boolean, true only if you are certain this exact domain is the official site of a widely known company, "
         "organization or service. False for anything unfamiliar, similar-looking or uncertain.\n"
-        "- registrar: string, domain registrar name.\n"
-        "- domain_created: string, domain creation date.\n"
-        "- domain_registrant: string, name of the domain registrant.\n"
-        "- domain_location: string, region or country of registration.\n"
-        "- hq: string, region or country of the company headquarters.\n"
         "- website_type: string, type or category of the website (e.g. social media, online store).\n"
-        "- founded_year: integer, year the company was founded.\n"
-        "- founders: array of strings, names of the company founders.\n"
-        "- monthly_visits: integer, approximate number of monthly visits.\n"
-        "- traffic_level: string, one of 'very low', 'low', 'medium', 'high', 'very high'.\n"
-        "- money_raised: string, total money the company has raised (e.g. \"$11.5M\").\n"
-        "- fun_fact: string, a fun or surprising fact about the website or company.\n"
-        "For the company facts, use what you know about the domain's owner; leave a field out rather than guess.\n"
+        "- fun_fact: string, a fun or surprising fact about the website or company, only if well_known is true and you are "
+        "certain of it. Otherwise leave it out.\n"
         "- signals: object with the keys domain, payment, prices, language, contact_info, reviews, content. Each is either null "
         "(when the page doesn't show anything to judge, e.g. no prices on a news site, or the page content isn't available) "
         "or an object {\"status\": \"good\" | \"caution\" | \"bad\", \"note\": at most 6 words, \"detail\": one plain sentence}. "

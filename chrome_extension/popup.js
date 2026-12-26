@@ -491,21 +491,6 @@ jQuery(document).ready(function () {
       });
   }
 
-  function traffic(output) {
-    if (!output.traffic_level) return "";
-    const level = String(output.traffic_level);
-    const text = level.charAt(0).toUpperCase() + level.slice(1);
-    const visits = typeof output.monthly_visits === "number" ? output.monthly_visits.toLocaleString("en-US") : output.monthly_visits;
-    return visits ? text + ", about " + visits + " visits a month" : text;
-  }
-
-  // the model sometimes invents placeholder founders; don't show those
-  function founders(output) {
-    if (!Array.isArray(output.founders) || !output.founders.length) return "";
-    const names = output.founders.join(", ");
-    return names === "John Doe, Jane Smith" ? "" : names;
-  }
-
   function showMessage(title, text) {
     showResult(
       $("<div>").append(verdict("idle", title), $("<p>").addClass("sum").text(text))
@@ -657,27 +642,8 @@ jQuery(document).ready(function () {
         const checks = Array.isArray(output.checks) ? output.checks : localSiteChecks();
         if (checks.length) $view.append(whyHeading(safe), evidenceTable(safe ? checks : failuresFirst(checks)));
 
-        // the second table, under "See details": background on the site. Once we know a few things about it,
-        // the blanks say "Unknown" so the table reads as complete
-        const about = [
-          ["Website type", output.website_type],
-          ["Founders", founders(output)],
-          ["Founded", output.founded_year],
-          ["HQ", output.hq],
-          ["Traffic", traffic(output)],
-          ["Money raised", output.money_raised],
-        ];
-        const known = about.filter(function (row) { return row[1]; }).length;
-        const $facts = facts(
-          about
-            .map(function (row) { return [row[0], row[1] || (known >= 3 ? "Unknown" : "")]; })
-            .concat(safe ? [] : [
-              ["Registrar", output.registrar],
-              ["Created", output.domain_created],
-              ["Registrant", output.domain_registrant],
-            ])
-        );
-        // background info about the site (type, founders, HQ, money raised...) and what each check means;
+        const $facts = facts([["Website type", output.website_type]]);
+        // what kind of site it is and what each check means, under "See details";
         // on a safe site it sits above the fun fact, on a risky one below "Take me back to safety"
         const $more = $("<details>").addClass("more").append($("<summary>").text("See details"));
         if ($facts) $more.append($facts);

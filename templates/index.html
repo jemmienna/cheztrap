@@ -442,23 +442,23 @@
                             </div>
                             <div class="infobox ">
                                 <img src=/static/images/cheese4.png/>
-                                <p>When the company was founded, who started it, and where it's based</p>
+                                <p>How long the domain has existed, from public records</p>
                             </div>
                             <div class="infobox">
                                 <img src=/static/images/cheese5.png/>
-                                <p>The traffic level of a site (its monthly visitors)</p>
+                                <p>Warning signs like fake prices, risky payment methods, or pressure to act fast</p>
                             </div>
                             <div class="infobox">
                                 <img src=/static/images/cheese3.png/>
-                                <p>How much money the company raised</p>
+                                <p>Whether an email's sender is real and where its links go</p>
                             </div>
                             <div class="infobox">
                                 <img src=/static/images/cheese3.png/>
-                                <p>A fun fact about the website</p>
+                                <p>A fun fact about well-known websites</p>
                             </div>
                             <div class="infobox">
                                 <img src=/static/images/cheese2.png/>
-                                <p>The registrar, registrant, and domain creation date</p>
+                                <p>Why each check matters</p>
                             </div>
                         </div>
                     </section>
@@ -496,7 +496,7 @@
                                     <p>
                                         Most security tools just tell you whether a site/email is “safe” or “unsafe.” Cheztrap tells you the "why."
                                         <br><br>
-                                        Along with its verdict, Cheztrap gives you a quick profile of each site: what the company does, who founded it, where it’s based, how much funding it has raised, and how much traffic it gets. That context helps you judge a site for yourself. A brand-new site with very little traffic, for example, deserves a closer look.
+                                        Along with its verdict, Cheztrap shows what it checked: how old the domain is, whether the address imitates another brand, and signs of a scam in the prices, payment methods and wording. That context helps you judge a site for yourself. A brand-new site with prices that seem too good to be true, for example, deserves a closer look.
                                         <br><br>
                                         Cheztrap also uses existing databases and AI to analyze sites and emails as you open them, so you get answers in seconds. And because it explains what it finds, you gradually learn to spot red flags on your own.
                                     </p>
@@ -506,7 +506,7 @@
                                 <input type="checkbox" id="cb3">
                                 <label for="cb3" class="faq_ques">How does Cheztrap detect scam websites?</label>
                                 <div class="faq_ans">
-                                    <p>Cheztrap checks each site against multiple trusted threat databases and looks for common scam signals, like how new the domain is, how much traffic it gets, and whether it matches known phishing patterns. AI then pulls the results together into a clear verdict and explains what it found, so you know not just whether a site is risky, but why.</p>
+                                    <p>Cheztrap checks each site against multiple trusted threat databases and looks for common scam signals, like how new the domain is and whether it matches known phishing patterns. AI then pulls the results together into a clear verdict and explains what it found, so you know not just whether a site is risky, but why.</p>
                                 </div>
                             </div>
                              <div class="feature">
@@ -749,7 +749,7 @@
                 // same server that served this page, so localhost tests the local code
                 $.post('/api/check/website', { url: url })
                     .done(function(res){
-                        const meta = [res.website_type, res.hq].filter(Boolean).join(' · ');
+                        const meta = res.website_type || '';
                         if (res.is_safe === true && res.limited === true) {
                             // nothing bad found, but only the address was checked
                             show('unsure', "Couldn't fully check", "We could only check the address, not the page itself, so we can't tell you it's safe. If you open it, run the Cheztrap extension before you type or download anything.");
