@@ -11,7 +11,8 @@ import base64
 import re
 import ipaddress
 from datetime import datetime, date
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as JobTimeout
+import time
 
 app = Flask(__name__)
 CORS(app)
@@ -19,6 +20,28 @@ CORS(app)
 #grabs openai api from .env into home.py
 load_dotenv()
 openai_api_key = os.getenv("OPENAI_API_KEY")
+
+# how long a check waits for the AI. The web server stops any request at 30 seconds, so this has to end sooner
+AI_SECONDS = 24
+# everything that can go wrong with an AI answer: OpenAI is down, slow or out of credits, or the answer isn't usable
+AI_ERRORS = (openai.OpenAIError, JobTimeout, ValueError, TypeError, AttributeError, RuntimeError)
+
+# the AI's answer as a dictionary. Without a clear true or false verdict it isn't usable
+def read_verdict(ai_response):
+   data = json.loads(ai_response)
+   if not isinstance(data, dict) or not isinstance(data.get('is_safe'), bool):
+       raise ValueError("the AI gave no verdict")
+   return data
+
+# the summary shown when only our own checks ran. It never says safe
+def unavailable_reason(checks, thing):
+   if any(row['status'] == 'fail' for row in checks):
+       return "Our AI check isn't working right now, so this isn't a full check. Our other checks found warning signs, so be careful."
+   return f"Our AI check isn't working right now, so we can't tell you if this {thing} is safe. Here's what we could check."
+
+# extensions before 3.3 show a missing verdict as "NOT safe", so they get an error message instead
+def can_show_partial():
+   return request.form.get('partial') == 'true'
 
 def get_completion(prompt, model="gpt-4o", json_mode=False, images=None):
    # Prepare the messages for the API call; images (data URLs) are sent alongside the text when given.
@@ -36,6 +59,7 @@ def get_completion(prompt, model="gpt-4o", json_mode=False, images=None):
        model=model,
        messages=messages,
        temperature=0,
+       timeout=AI_SECONDS,
        **extra
    )
    # Return the content of the response
@@ -492,6 +516,7 @@ def clean_short_fields(sender_name, attachments, link_texts, alt_text):
 
 @app.route('/api/check/result/gmail', methods = ["POST"])
 def check_result_gmail():
+    ai_deadline = time.monotonic() + AI_SECONDS
 
     title = request.form.get("title", "")
     bodyText = request.form.get("bodyText", "")[:8000]
@@ -693,21 +718,33 @@ Respond with a JSON object with these keys:
     # most emails have nothing to clean, so start judging the original while the cleaning calls are still running
     first_prompt = build_email_prompt(title, bodyText, short_name, short_files, link_texts, alt_text)
     first_job = pool.submit(judge, first_prompt)
-    pool.shutdown(wait=False)
+    answer = lambda job: job.result(timeout=max(0, ai_deadline - time.monotonic()))
+    original_text = " ".join([title, bodyText, sender_name, alt_text, *attachments, *link_texts])
 
-    ai_sender_name, ai_attachments, link_texts, alt_text, field_injection = fields_job.result()
-    title, subject_injection = title_job.result()
-    bodyText, body_injection = body_job.result()
-    #detects if any prompt injection was found in the subject, body or short fields of the email
-    injection_found = subject_injection or body_injection or field_injection
+    ai_failed = False
+    try:
+        ai_sender_name, ai_attachments, link_texts, alt_text, field_injection = answer(fields_job)
+        title, subject_injection = answer(title_job)
+        bodyText, body_injection = answer(body_job)
+        #detects if any prompt injection was found in the subject, body or short fields of the email
+        injection_found = subject_injection or body_injection or field_injection
 
-    # that early answer only counts if cleaning changed nothing. Otherwise it's thrown away and the cleaned email is judged,
-    # so removed text never affects the verdict
-    prompt = build_email_prompt(title, bodyText, ai_sender_name, ai_attachments, link_texts, alt_text)
-    ai_response = first_job.result() if prompt == first_prompt and not injection_found else judge(prompt)
-    print("ai response: ", ai_response)
+        # that early answer only counts if cleaning changed nothing. Otherwise it's thrown away and the cleaned email is judged,
+        # so removed text never affects the verdict
+        prompt = build_email_prompt(title, bodyText, ai_sender_name, ai_attachments, link_texts, alt_text)
+        ai_response = answer(first_job if prompt == first_prompt and not injection_found else pool.submit(judge, prompt))
+        print("ai response: ", ai_response)
+        data = read_verdict(ai_response)
+    except AI_ERRORS as error:
+        # carry on with the checks that don't need AI. An injection still counts if a cleaning call found one before things
+        # went wrong, or if the email copies our own answer format
+        app.logger.error("AI email check failed: %s: %s", type(error).__name__, str(error)[:200])
+        ai_failed, data = True, {}
+        injection_found = 'is_safe' in original_text.lower() or any(
+            job.done() and not job.exception() and job.result()[-1] for job in (fields_job, title_job, body_job))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
-    data = json.loads(ai_response)
     ai_flags = [str(f) for f in data.get('red_flags', [])] if isinstance(data.get('red_flags'), list) else []
 
     # Sender: does the real address belong to who the name says? e.g. "paypa1-support.com, not paypal.com"
@@ -766,6 +803,9 @@ Respond with a JSON object with these keys:
                             "Tries to trick AI"))
         if is_safe is False: 
             reason = f"This email tries to trick AI tools, and it also looks like a scam: {reason}"
+        elif ai_failed:
+            reason = ("This email has text meant to trick AI tools, so don't trust it. "
+                      "Our own AI check isn't working right now, so there may be other problems too.")
         elif injection_found:
             reason = ("This email has text meant to trick AI tools. We didn't find other scam signs, "
                       "but be careful and don't use AI tools on it.")
@@ -774,8 +814,9 @@ Respond with a JSON object with these keys:
         is_safe = False #email is never safe if it contains a prompt injection
 
     who, override = sender_override(sender_email, sender_domain)
-    # anyone can type github.com into the From line, so a "safe" correction only counts when the sender check proves it
-    if override and (override['is_safe'] is False or auth == 'verified'):
+    # anyone can type github.com into the From line, so a "safe" correction only counts when the sender check proves it,
+    # and never when the AI couldn't read the email
+    if override and (override['is_safe'] is False or (auth == 'verified' and not ai_failed)):
         is_safe = override['is_safe']
         reason = override.get('reason') or (f"We've checked emails from {who} by hand, and they're safe." if is_safe
                                             else f"We've confirmed that emails from {who} are scams.")
@@ -783,9 +824,15 @@ Respond with a JSON object with these keys:
                                f"Emails from {who} were reviewed by hand and marked {'safe' if is_safe else 'as scams'}",
                                "Marked safe" if is_safe else "Marked as scam"))
 
+    if ai_failed and is_safe is not False:
+        if not can_show_partial():
+            return {'error': "The AI check is unavailable"}, 503
+        is_safe, reason = None, unavailable_reason(checks, 'email')
+
     output = {
         'is_safe': is_safe,
         'reason': reason,
+        'ai_unavailable': ai_failed,
         'checks': checks,
         'sender_description': str(data.get('sender_description') or "")[:300],
         # the popup adds "(pretending)" after the sender's name
@@ -816,6 +863,7 @@ def is_limited_check(host, page, is_safe, well_known):
 
 @app.route('/api/check/website', methods=['POST'])
 def check_website():
+   ai_deadline = time.monotonic() + AI_SECONDS
    url = request.form.get('url')
    stripped_url = strip_scheme(url)
 
@@ -853,13 +901,26 @@ def check_website():
 
    # asks chatgpt if the website is trustable or not
    prompt = build_prompt(url, stripped_url, page, findings)
-   ai_response = get_completion(prompt, json_mode=True)
+   pool = ThreadPoolExecutor(max_workers=1)
+   try:
+       ai_response = pool.submit(get_completion, prompt, json_mode=True).result(
+           timeout=max(0, ai_deadline - time.monotonic()))
+       print("ai response: ", ai_response)
+       print("output:", type(ai_response))
 
-   print("ai response: ", ai_response)
-   print("output:", type(ai_response))
+       # gets chatgpt's response
+       data = read_verdict(ai_response)
+   except AI_ERRORS as error:
+       # show what we could check ourselves, without a verdict
+       app.logger.error("AI website check failed: %s: %s", type(error).__name__, str(error)[:200])
+       if not can_show_partial():
+           return {'error': "The AI check is unavailable"}, 503
+       checks = [check('Warning sign', 'fail', finding) for finding in findings] + website_checks(url, host, {})
+       return {'is_safe': None, 'reason': unavailable_reason(checks, 'site'), 'ai_unavailable': True, 'checks': checks,
+               **domain_facts(host)}
+   finally:
+       pool.shutdown(wait=False)
 
-   # gets chatgpt's response
-   data = json.loads(ai_response)
    is_safe_in_chatgpt = data.get('is_safe')
    reason_in_chatgpt = data.get('reason')
    print(data)

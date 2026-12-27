@@ -747,10 +747,14 @@
                 show('loading', 'Sniffing...', 'Checking ' + url + ' for rats.');
 
                 // same server that served this page, so localhost tests the local code
-                $.post('/api/check/website', { url: url })
+                $.post('/api/check/website', { url: url, partial: 'true' })
                     .done(function(res){
                         const meta = res.website_type || '';
-                        if (res.is_safe === true && res.limited === true) {
+                        if (res.ai_unavailable === true && res.is_safe !== false) {
+                            // only our own checks ran, so list them instead of giving a verdict
+                            const found = (res.checks || []).map(function(c){ return c.label + ': ' + (c.short || c.text); }).join(' · ');
+                            show('unsure', 'AI check unavailable', res.reason, found);
+                        } else if (res.is_safe === true && res.limited === true) {
                             // nothing bad found, but only the address was checked
                             show('unsure', "Couldn't fully check", "We could only check the address, not the page itself, so we can't tell you it's safe. If you open it, run the Cheztrap extension before you type or download anything.");
                         } else if (res.is_safe === true) {

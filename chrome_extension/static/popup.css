@@ -192,6 +192,7 @@ body{
 
 .ver.good{ background: var(--mint); }
 .ver.bad{ background: var(--salmon); }
+.ver.unsure{ background: #FBEEB4; }
 .ver.idle{ background: #fff; }
 
 .ver svg{

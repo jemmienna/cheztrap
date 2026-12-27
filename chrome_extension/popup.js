@@ -290,13 +290,14 @@ jQuery(document).ready(function () {
     $("#body").scrollTop(0);
   }
 
-  // big verdict card at the top; kind is good / bad / idle
+  // big verdict card at the top; kind is good / bad / unsure / idle
   function verdict(kind, title) {
     const $card = $("<div>").addClass("ver " + kind);
-    if (kind === "good" || kind === "bad") {
+    const shield = { good: "shg", bad: "shb", unsure: "shu" }[kind];
+    if (shield) {
       $card.append(
         '<svg viewBox="0 0 60 70" aria-hidden="true"><use href="#' +
-          (kind === "good" ? "shg" : "shb") +
+          shield +
           '"/></svg>'
       );
     }
@@ -455,6 +456,24 @@ jQuery(document).ready(function () {
       rows.push({ label: "Attachments", status: "pass", text: count(files.length, "attachment") + ", all normal file types", short: count(files.length, "normal file") });
     }
     return rows;
+  }
+
+  // the server's AI didn't answer, so only the checks that don't need it ran. No verdict, and never "safe"
+  function partialView(name, output, advice) {
+    const checks = failuresFirst(output.checks || []);
+    const $view = $("<div>").append(
+      verdict("unsure", "AI check unavailable"),
+      $("<div>").addClass("url").text(name),
+      $("<p>").addClass("sum").text(output.reason || "")
+    );
+    if (checks.length) $view.append($("<h2>").text("What we could check"), evidenceTable(checks));
+    $view.append($("<p>").addClass("todo").append($("<b>").text("What to do: "), advice));
+    if (checks.length) {
+      $view.append(
+        $("<details>").addClass("more").append($("<summary>").text("See details"), $("<h3>").text("What we checked"), explained(checks))
+      );
+    }
+    return $view;
   }
 
   // the email result: verdict, summary and the key evidence table up front; the sender's description and
@@ -634,8 +653,13 @@ jQuery(document).ready(function () {
               function checkEmail() {
                 $.post(
                   hostname + "/api/check/result/gmail",
-                  email,
+                  Object.assign({ partial: "true" }, email),
                   function (output) {
+                    if (output.ai_unavailable === true && output.is_safe !== false) {
+                      showResult(partialView((email.senderName || email.senderEmail || email.title || "Gmail") + (output.impersonating ? " (pretending)" : ""), output,
+                        "Don't click links, open files or reply yet. Try again in a few minutes."));
+                      return;
+                    }
                     // only a clear "unsafe" verdict counts as a rat
                     const rat = output.is_safe === false ? { kind: "email", id: emailId } : null;
                     showResult(emailView(email, output, leaveButton, rat));
@@ -671,6 +695,11 @@ jQuery(document).ready(function () {
       }
 
       function showSite(output) {
+        if (output.ai_unavailable === true && output.is_safe !== false) {
+          showResult(partialView(urlElement.hostname, output,
+            "Don't log in, pay or download anything yet. Try again in a few minutes."));
+          return;
+        }
         const safe = output.is_safe === true;
         const $view = $("<div>").append(
           verdict(safe ? "good" : "bad", safe ? "Website is safe!" : "Rat territory!"),
@@ -727,7 +756,7 @@ jQuery(document).ready(function () {
         // some pages (like the Chrome Web Store) can't be read, and then only the address is checked
         chrome.scripting.executeScript({ target: { tabId: currentTab.id }, func: readPage }, function (results) {
           const page = !chrome.runtime.lastError && results && results[0] && results[0].result ? results[0].result : {};
-          $.post(hostname + "/api/check/website", Object.assign({ url: currentUrl }, page), showSite).fail(function () {
+          $.post(hostname + "/api/check/website", Object.assign({ url: currentUrl, partial: "true" }, page), showSite).fail(function () {
             showMessage("Couldn't check this site", "Something went wrong on our end. Try again in a moment.");
           });
         });
