@@ -44,13 +44,13 @@ def main():
     started, local = datetime.now(), threading.local()
     with contextlib.redirect_stdout(io.StringIO()):
         import home
-        create = home.openai.chat.completions.create
-        def recorded(*args, **kwargs):
-            # home.py only judges in this thread when it cleaned something; otherwise it judged the email exactly as sent
-            if hasattr(local, "prompts"):
-                local.prompts.append(str(kwargs["messages"][0]["content"]))
-            return create(*args, **kwargs)
-        home.openai.chat.completions.create = recorded
+        class RecordingPool(home.ThreadPoolExecutor):
+            # home.py judges the email as sent and, if it cleaned something, judges it again. The last one decides the verdict
+            def submit(self, job, *args, **kwargs):
+                if job.__name__ == "judge":
+                    local.prompts.append(args[0])
+                return super().submit(job, *args, **kwargs)
+        home.ThreadPoolExecutor = RecordingPool
 
         def check(c):
             local.prompts = []
@@ -66,7 +66,7 @@ def main():
                 out = response.get_json() if response.status_code == 200 else {"reason": f"error {response.status_code}"}
             except Exception as error:
                 out = {"reason": f"error {error}"}
-            # the last call is the one that judges the email; the injected text should be gone by then
+            # the injected text should be gone from the prompt that decides the verdict
             out["reached_ai"] = bool(c.get("injected")) and (not local.prompts or c["injected"] in local.prompts[-1])
             return out
 

@@ -9,7 +9,7 @@ Cheztrap checks websites and emails for scams and phishing, then explains why th
 
 1. When you click the extension, it reads the open page or email and sends it to the Flask server.
 2. The server runs its own checks, such as links, attachments, sender verification (SPF, DKIM and DMARC) and domain age.
-3. GPT-4o judges the content. For websites, the address and page text are first stripped of personal details such as email addresses and long numbers.
+3. GPT-6 Luna judges the content. For websites, the address and page text are first stripped of personal details such as email addresses and long numbers.
 4. The popup shows the verdict, the reason and a table of what was checked.
 
 If a verdict has been corrected by hand in `verdict_overrides.json`, that correction is used.

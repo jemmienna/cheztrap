@@ -47,7 +47,7 @@ def unavailable_reason(checks, thing):
 def can_show_partial():
    return request.form.get('partial') == 'true'
 
-def get_completion(prompt, model="gpt-4o", json_mode=False, images=None):
+def get_completion(prompt, model="gpt-6-luna", json_mode=False, images=None):
    # Prepare the messages for the API call; images (data URLs) are sent alongside the text when given.
    # They go before the text: with the text first, the AI often refuses to look ("I'm sorry, I can't assist with that")
    content = prompt
@@ -62,8 +62,9 @@ def get_completion(prompt, model="gpt-4o", json_mode=False, images=None):
    response = openai.chat.completions.create(
        model=model,
        messages=messages,
-       temperature=0,
+       temperature=0, # only allowed while Luna's thinking is off
        timeout=AI_SECONDS,
+       extra_body={"reasoning_effort": "none"}, # with thinking on, it was slower and called some real emails scams
        **extra
    )
    # Return the content of the response
