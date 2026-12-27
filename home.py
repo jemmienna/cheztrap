@@ -11,6 +11,7 @@ import base64
 import re
 import ipaddress
 from datetime import datetime, date
+from concurrent.futures import ThreadPoolExecutor
 
 app = Flask(__name__)
 CORS(app)
@@ -572,8 +573,15 @@ def check_result_gmail():
 
     # the AI judges the cleaned versions; our own checks above use the originals, so removing text can't hide a risky file
     link_texts = [str(l.get("text", ""))[:80] for l in links]
-    ai_sender_name, ai_attachments, link_texts, alt_text, field_injection = clean_short_fields(
-        sender_name[:MAX_NAME_LENGTH], [shorten_file_name(a) for a in attachments], link_texts, alt_text)
+    # the three cleaning calls don't depend on each other, so they run at the same time
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        fields_job = pool.submit(clean_short_fields, sender_name[:MAX_NAME_LENGTH],
+                                 [shorten_file_name(a) for a in attachments], link_texts, alt_text)
+        title_job = pool.submit(remove_injections, title) #title is the subject of the email
+        body_job = pool.submit(remove_injections, bodyText)
+    ai_sender_name, ai_attachments, link_texts, alt_text, field_injection = fields_job.result()
+    title, subject_injection = title_job.result()
+    bodyText, body_injection = body_job.result()
     link_lines = "\n".join(
         f'- text: "{text}" -> real destination: {host_of(str(l.get("href", ""))) or "unknown"}'
         for l, text in zip(links, link_texts)
@@ -584,8 +592,6 @@ def check_result_gmail():
         if original and original != cleaned:
             ai_flags_found = [flag.replace(original, cleaned) for flag in ai_flags_found]
 
-    title, subject_injection = remove_injections(title) #title is the subject of the email
-    bodyText, body_injection = remove_injections(bodyText)
     #detects if any prompt injection was found in the subject, body or short fields of the email
     injection_found = subject_injection or body_injection or field_injection
 

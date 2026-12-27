@@ -46,7 +46,9 @@ def main():
         import home
         create = home.openai.chat.completions.create
         def recorded(*args, **kwargs):
-            local.prompts.append(str(kwargs["messages"][0]["content"]))
+            # home.py runs the cleaning calls in threads of their own; only the judging call runs in this one
+            if hasattr(local, "prompts"):
+                local.prompts.append(str(kwargs["messages"][0]["content"]))
             return create(*args, **kwargs)
         home.openai.chat.completions.create = recorded
 

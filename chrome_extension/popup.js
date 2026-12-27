@@ -111,6 +111,38 @@ jQuery(document).ready(function () {
     };
   }
 
+  // runs inside the Gmail tab: describes the open email once it has finished loading, or returns null if it hasn't
+  function loadedEmail() {
+    const shown = Array.from(document.querySelectorAll("div.adn")).filter(function (m) {
+      return m.getClientRects().length > 0;
+    });
+    const bodies = shown.map(function (m) { return m.querySelector(".a3s"); }).filter(Boolean);
+    const senders = shown.map(function (m) { return m.querySelector("span.gD[email]"); }).filter(Boolean);
+    if (!bodies.length || !senders.length) return null;
+    // pictures have no size until they load, and their size decides whether the email needs a screenshot
+    const loaded = bodies.every(function (body) {
+      const images = Array.from(body.querySelectorAll("img"));
+      return (body.innerText.trim() || images.length) && images.every(function (img) { return img.complete; });
+    });
+    if (!loaded) return null;
+    return location.href + "|" + bodies.map(function (body) { return body.innerText.length; }).join(",");
+  }
+
+  // calls done() as soon as the email looks the same twice in a row, or after 3 seconds either way
+  function whenEmailLoaded(tabId, done) {
+    const giveUpAt = Date.now() + 3000;
+    let last = null;
+    (function look() {
+      chrome.scripting.executeScript({ target: { tabId: tabId }, func: loadedEmail }, function (results) {
+        const failed = chrome.runtime.lastError; // reading the email next will show the error message
+        const now = (!failed && results && results[0] && results[0].result) || null;
+        if (failed || (now && now === last) || Date.now() >= giveUpAt) return done();
+        last = now;
+        setTimeout(look, 200);
+      });
+    })();
+  }
+
   // runs in Gmail's own page (so it can use the Gmail session): downloads the open email's "Show original"
   // page, which holds the headers that say whether it passed SPF/DKIM/DMARC and where replies go.
   // Returns the start of that page as text, or null. Parsing happens in the popup because Gmail blocks DOMParser.
@@ -540,7 +572,7 @@ jQuery(document).ready(function () {
     if (isGmailSection) {
       showMessage("Open an email", "Open the email you want to check, then click the cheese again.");
     } else if (isGmailDetailPage) {
-      setTimeout(() => {
+      whenEmailLoaded(currentTab.id, () => {
         chrome.scripting.executeScript(
           {
             target: { tabId: currentTab.id },
@@ -608,7 +640,7 @@ jQuery(document).ready(function () {
             }
           }
         );
-      }, 3000);
+      });
     } else if (
       currentUrl.startsWith("http://") ||
       currentUrl.startsWith("https://")
