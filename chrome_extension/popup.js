@@ -642,8 +642,14 @@ jQuery(document).ready(function () {
         const checks = Array.isArray(output.checks) ? output.checks : localSiteChecks();
         if (checks.length) $view.append(whyHeading(safe), evidenceTable(safe ? checks : failuresFirst(checks)));
 
+        // company details are only shown when the server says they came from a real source, not the AI
+        const company = output.company_source ? output : {};
         const $facts = facts([
           ["Website type", output.website_type],
+          ["Founders", (company.founders || []).join(", ").replace(", and ", " and ")],
+          ["Founded", company.founded_year],
+          ["HQ", company.hq],
+          ["Company info from", output.company_source],
           // from public domain records, not the AI
           ["Registrar", output.registrar],
           ["Created", output.domain_created],

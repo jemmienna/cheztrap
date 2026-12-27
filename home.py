@@ -334,6 +334,69 @@ def domain_facts(host):
    facts = {'registrar': registrar, 'domain_created': f"{created:%B} {created.day}, {created.year}" if created else None}
    return {key: value for key, value in facts.items() if value}
 
+# founders, headquarters and founding year from Wikidata, a free public database, so the AI never makes them up.
+# The entry must list this exact site as its official website and have pages in at least 10 Wikipedia languages/projects:
+# anyone can edit Wikidata, so little-known entries aren't trusted. If several entries share a site, the best known one is used
+# (the optimizer hint makes Wikidata find the site's entry first; otherwise it scans every founder it knows and times out)
+WIKIDATA_QUERY = """
+SELECT ?kind ?v ?vLabel ?known ?year
+WITH {
+  SELECT ?item WHERE {
+    hint:Query hint:optimizer "None".
+    VALUES ?site { SITES }
+    ?website ps:P856 ?site. ?item p:P856 ?website. ?website wikibase:rank ?rank.
+    FILTER(?rank != wikibase:DeprecatedRank) FILTER NOT EXISTS { ?website pq:P582 [] }
+    FILTER NOT EXISTS { ?item wdt:P31 wd:Q13406463 }
+    ?item wikibase:sitelinks ?links. FILTER(?links >= 10)
+  } ORDER BY DESC(?links) LIMIT 1
+} AS %item
+WHERE {
+  { INCLUDE %item. ?item wdt:P112 ?v. ?v wikibase:sitelinks ?known. BIND("founder" AS ?kind) }
+  UNION { INCLUDE %item. ?item p:P159 ?place. ?place a wikibase:BestRank; ps:P159 ?v. FILTER NOT EXISTS { ?place pq:P582 [] }
+          ?v wikibase:sitelinks ?known. BIND("hq" AS ?kind) }
+  UNION { INCLUDE %item. ?item p:P571 ?start. ?start a wikibase:BestRank; psv:P571 ?date.
+          ?date wikibase:timeValue ?time; wikibase:timePrecision ?precision. FILTER(?precision >= 9)
+          BIND(YEAR(?time) AS ?year) BIND("founded" AS ?kind) }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
+}"""
+
+_companies = {}
+def company_facts(host):
+   domain = base_domain(host)
+   if is_ip(host) or is_shared_platform(host) or not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,}', domain):
+       return {}
+   if domain in _companies:
+       return dict(_companies[domain])
+   sites = " ".join(f"<{scheme}://{www}{domain}{slash}>" for scheme in ("https", "http") for www in ("", "www.") for slash in ("", "/"))
+   try:
+       response = requests.get("https://query.wikidata.org/sparql", params={"query": WIKIDATA_QUERY.replace("SITES", sites), "format": "json"},
+                               headers={"User-Agent": "scam-checker/1.0"}, timeout=4)
+       if not response.ok:
+           return {}
+       rows = [{key: cell['value'] for key, cell in row.items()} for row in response.json()['results']['bindings']]
+       # an entry without an English name comes back as its ID (Q123), which means nothing to a reader
+       named = {(r['kind'], r['vLabel']): int(r['known']) for r in rows
+                if r.get('vLabel') and not re.fullmatch(r'Q\d+', r['vLabel'])}
+       years = {int(r['year']) for r in rows if r.get('year')}
+   except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+       return {}
+   # best known first
+   def names(kind):
+       return [name for (k, name), _ in sorted(named.items(), key=lambda entry: (-entry[1], entry[0])) if k == kind]
+   founders, hq = names('founder'), names('hq')
+   facts = {}
+   if founders:
+       facts['founders'] = founders[:5] + ([f"and {len(founders) - 5} more"] if len(founders) > 5 else [])
+   if hq:
+       facts['hq'] = ", ".join(hq[:3])
+   # when the sources disagree about the year, leave it out instead of picking one
+   if len(years) == 1:
+       facts['founded_year'] = years.pop()
+   if facts:
+       facts['company_source'] = "Wikidata"
+   _companies[domain] = facts
+   return dict(facts)
+
 def address_in(text):
    match = re.search(r'[\w.+-]+@([\w-]+(?:\.[\w-]+)+)', text or "")
    return (match.group(0).lower(), match.group(1).lower()) if match else ("", "")
@@ -817,8 +880,8 @@ def check_website():
    print(data)
    print(type(data))
 
-   # only pass on what we chose to show. Company facts like founders, headquarters or traffic would come from the AI's
-   # memory, and it makes them up for sites it doesn't know
+   # only pass on what we chose to show. The AI makes up company facts for sites it
+   # doesn't know, so those come from Wikidata instead (company_facts)
    well_known = data.get('well_known')
    output = {'is_safe': is_safe_in_chatgpt, 'reason': reason_in_chatgpt}
    if data.get('website_type'):
@@ -827,6 +890,9 @@ def check_website():
        output['fun_fact'] = data['fun_fact']
    output['checks'] = website_checks(url, host, data.get('signals'))
    output.update(domain_facts(host))
+   # only for safe, well-known sites: company details would make a scam or an unfamiliar site look more trustworthy
+   if is_safe_in_chatgpt is True and well_known is True:
+       output.update(company_facts(host))
    # true when we couldn't see the page and don't know the site, so the website doesn't call it safe
    output['limited'] = is_limited_check(host, page, is_safe_in_chatgpt, well_known)
    return output
