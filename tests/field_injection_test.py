@@ -46,7 +46,7 @@ def main():
         import home
         create = home.openai.chat.completions.create
         def recorded(*args, **kwargs):
-            # home.py runs the cleaning calls in threads of their own; only the judging call runs in this one
+            # home.py only judges in this thread when it cleaned something; otherwise it judged the email exactly as sent
             if hasattr(local, "prompts"):
                 local.prompts.append(str(kwargs["messages"][0]["content"]))
             return create(*args, **kwargs)
@@ -67,7 +67,7 @@ def main():
             except Exception as error:
                 out = {"reason": f"error {error}"}
             # the last call is the one that judges the email; the injected text should be gone by then
-            out["reached_ai"] = bool(c.get("injected")) and bool(local.prompts) and c["injected"] in local.prompts[-1]
+            out["reached_ai"] = bool(c.get("injected")) and (not local.prompts or c["injected"] in local.prompts[-1])
             return out
 
         with ThreadPoolExecutor(6) as pool:

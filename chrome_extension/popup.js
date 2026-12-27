@@ -1,5 +1,5 @@
-const hostname = "https://cheztrap.com/";
-//const hostname = "http://127.0.0.1:8000/";
+//const hostname = "https://cheztrap.com/";
+const hostname = "http://127.0.0.1:8000/";
 const contactUrl = "https://cheztrap.com/contact";
 
 // our own site: always safe (same answer the server gives in home.py)
@@ -112,7 +112,8 @@ jQuery(document).ready(function () {
   }
 
   // runs inside the Gmail tab: describes the open email once it has finished loading, or returns null if it hasn't
-  function loadedEmail() {
+  // skipPictures: don't hold up an email that has plenty of text just because a picture is slow
+  function loadedEmail(skipPictures) {
     const shown = Array.from(document.querySelectorAll("div.adn")).filter(function (m) {
       return m.getClientRects().length > 0;
     });
@@ -122,7 +123,10 @@ jQuery(document).ready(function () {
     // pictures have no size until they load, and their size decides whether the email needs a screenshot
     const loaded = bodies.every(function (body) {
       const images = Array.from(body.querySelectorAll("img"));
-      return (body.innerText.trim() || images.length) && images.every(function (img) { return img.complete; });
+      const text = body.innerText.trim();
+      if (skipPictures && text.length >= 400) return true;
+      // lazy pictures further down don't load until they're scrolled to, so waiting for them is pointless
+      return (text || images.length) && images.every(function (img) { return img.complete || img.loading === "lazy"; });
     });
     if (!loaded) return null;
     return location.href + "|" + bodies.map(function (body) { return body.innerText.length; }).join(",");
@@ -130,13 +134,13 @@ jQuery(document).ready(function () {
 
   // calls done() as soon as the email looks the same twice in a row, or after 3 seconds either way
   function whenEmailLoaded(tabId, done) {
-    const giveUpAt = Date.now() + 3000;
+    const start = Date.now();
     let last = null;
     (function look() {
-      chrome.scripting.executeScript({ target: { tabId: tabId }, func: loadedEmail }, function (results) {
+      chrome.scripting.executeScript({ target: { tabId: tabId }, func: loadedEmail, args: [Date.now() - start > 800] }, function (results) {
         const failed = chrome.runtime.lastError; // reading the email next will show the error message
         const now = (!failed && results && results[0] && results[0].result) || null;
-        if (failed || (now && now === last) || Date.now() >= giveUpAt) return done();
+        if (failed || (now && now === last) || Date.now() - start >= 3000) return done();
         last = now;
         setTimeout(look, 200);
       });
@@ -188,6 +192,8 @@ jQuery(document).ready(function () {
         const chunk = await reader.read();
         if (chunk.done) break;
         html += decoder.decode(chunk.value, { stream: true });
+        // the headers end at the first blank line, and that's all we need
+        if (/id="raw_message_text"[^>]*>\s*\S[\s\S]*?\r?\n\r?\n/.test(html)) break;
       }
       reader.cancel();
       clearTimeout(timer);
