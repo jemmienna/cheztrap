@@ -64,7 +64,9 @@ def get_completion(prompt, model="gpt-6-luna", json_mode=False, images=None):
        messages=messages,
        temperature=0, # only allowed while Luna's thinking is off
        timeout=AI_SECONDS,
-       extra_body={"reasoning_effort": "none"}, # with thinking on, it was slower and called some real emails scams
+       # thinking is off because it was slower and called some real emails scams.
+       # "fast" costs twice as much but takes about half a second off each check
+       extra_body={"reasoning_effort": "none", "service_tier": "fast"},
        **extra
    )
    # Return the content of the response
