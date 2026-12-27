@@ -10,6 +10,10 @@ import json
 import base64
 import re
 import ipaddress
+import fcntl
+import subprocess
+import sys
+import tempfile
 from datetime import datetime, date
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as JobTimeout
 import time
@@ -900,6 +904,50 @@ Respond with a JSON object with these keys:
     return output
     # return render_template('/check_result_gmail.html', is_safe_in_chatgpt=is_safe_in_chatgpt)
     
+# Scans one attachment with the file detector (see file_detector/). The extension only sends a file when the reader clicks
+# "Scan attachments". The file stays in memory: it's never saved, opened or logged, and OpenAI never sees it
+MAX_SCAN_SIZE = 10 * 1024 * 1024
+MAX_SCAN_SECONDS = 20
+MAX_SCANS = 2 # at the same time, so scans can't keep the rest of the site waiting
+SCANNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'file_detector', 'scan.py')
+
+# the server runs as several separate processes, so a locked file is how they know how many scans are running
+def free_scan_slot():
+    for number in range(MAX_SCANS):
+        slot = open(os.path.join(tempfile.gettempdir(), f'cheztrap_scan_{number}.lock'), 'w')
+        try:
+            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return slot
+        except OSError:
+            slot.close()
+    return None
+
+@app.route('/api/scan/attachment', methods=['POST'])
+def scan_attachment():
+    # the name comes in a header, since the web address is written to the server's logs
+    name = unquote(request.headers.get('X-File-Name', ''))[:300] or 'file'
+    if (request.content_length or 0) > MAX_SCAN_SIZE:
+        return {'error': "This file is too big to scan (the limit is 10 MB)."}, 413
+    data = request.stream.read(MAX_SCAN_SIZE + 1)
+    if len(data) > MAX_SCAN_SIZE:
+        return {'error': "This file is too big to scan (the limit is 10 MB)."}, 413
+    if not data:
+        return {'error': "This file is empty."}, 400
+    slot = free_scan_slot()
+    if slot is None:
+        return {'error': "Cheztrap is busy scanning other files. Try again in a moment."}, 503
+    try:
+        done = subprocess.run([sys.executable, SCANNER], input=json.dumps(name).encode() + b"\n" + data,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=MAX_SCAN_SECONDS,
+                              env={'PATH': os.environ.get('PATH', '')}) # without our API key
+        result = json.loads(done.stdout)
+        return {'level': result['level'], 'score': result['score'], 'reasons': result['reasons']}
+    except (subprocess.TimeoutExpired, ValueError, KeyError):
+        app.logger.error("File scan failed or took too long (%d bytes)", len(data))
+        return {'error': "Cheztrap couldn't finish scanning this file, so don't treat it as safe."}, 422
+    finally:
+        slot.close()
+
 # our own site: always safe, no need to ask chatgpt
 OWN_DOMAIN = "cheztrap.com"
 

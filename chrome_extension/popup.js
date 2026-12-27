@@ -205,6 +205,57 @@ jQuery(document).ready(function () {
     }
   }
 
+  // runs in Gmail's own page: downloads one attachment of the open email, only after "Scan attachments" is clicked.
+  // Returns { name, data } (data is base64), or { name, error }. With number -1 it returns how many can be downloaded.
+  async function fetchAttachment(messageId, number, maxSize) {
+    const message = Array.from(document.querySelectorAll("div.adn")).find(function (m) {
+      const el = m.hasAttribute("data-message-id") ? m : m.querySelector("[data-message-id]");
+      return el && el.getAttribute("data-message-id") === messageId;
+    });
+    // Gmail keeps "type:name:address" on each attachment, for dragging it out of the window
+    const files = message ? Array.from(message.querySelectorAll("[download_url]")).map(function (el) {
+      const parts = el.getAttribute("download_url").match(/^([^:]*):(.*?):(https:\/\/.*)$/);
+      return parts && { name: parts[2], url: parts[3] };
+    }).filter(function (f, i, all) {
+      return f && new URL(f.url).hostname === "mail.google.com" &&
+        all.findIndex(function (other) { return other && other.url === f.url; }) === i;
+    }) : [];
+    if (number < 0) return files.length;
+    const file = files[number];
+    let name = file.name;
+    try { name = decodeURIComponent(name); } catch (e) {}
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, 30000);
+    try {
+      const res = await fetch(file.url, { credentials: "include", signal: controller.signal });
+      if (!res.ok) return { name: name, error: "Couldn't download this file from Gmail." };
+      const reader = res.body.getReader();
+      const chunks = [];
+      let size = 0;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        size += chunk.value.length;
+        if (size > maxSize) {
+          reader.cancel();
+          return { name: name, error: "This file is too big to scan (the limit is 10 MB)." };
+        }
+        chunks.push(chunk.value);
+      }
+      const data = await new Promise(function (resolve, reject) {
+        const file = new FileReader();
+        file.onload = function () { resolve(file.result.split(",")[1] || ""); };
+        file.onerror = reject;
+        file.readAsDataURL(new Blob(chunks));
+      });
+      return { name: name, data: data };
+    } catch (e) {
+      return { name: name, error: "Couldn't download this file from Gmail." };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // pulls Authentication-Results and Reply-To out of the "Show original" page
   function parseEmailHeaders(html) {
     if (!html) return { authResults: "", replyTo: "" };
@@ -326,7 +377,7 @@ jQuery(document).ready(function () {
     "Domain age": "Scammers often set up new web addresses right before an attack. One that has been around for years is a good sign.",
     "Greeting": "Companies you have an account with usually use your name. \"Dear customer\" is common in mass scam emails, though some real newsletters use it too.",
     "Reply-To": "Some scams send from one address but route your replies to another, so they can keep the conversation going.",
-    "Attachments": "Some file types can run programs or open fake login pages. Only open files you were expecting.",
+    "Attachments": "Some file types can run programs or open fake login pages. This row only looks at the file names; use \"Scan attachments\" to look inside.",
     "Also noticed": "Something else the AI spotted while reading the email.",
     "Reviewed by Cheztrap": "Someone on the Cheztrap team checked this sender by hand after a report.",
     "Domain": "Scam sites often use addresses that look like a real brand's, with an extra word, a swapped letter, or odd characters.",
@@ -486,7 +537,40 @@ jQuery(document).ready(function () {
 
   // the email result: verdict, summary and the key evidence table up front; the sender's description and
   // a deeper explanation of every check behind "See details"
-  function emailView(email, output, leaveButton, rat) {
+  // the "Scan attachments" button and its results. Files are only sent to our server when it's clicked
+  function scanBox(scanFiles, $view) {
+    const $list = $("<ul>").addClass("checks");
+    const $button = $("<button>").addClass("leave scan").attr("type", "button").text("Scan attachments");
+    const $about = $("<p>").addClass("note").text("This sends the attachments to Cheztrap to be scanned. They're never saved.");
+    const LEVELS = {
+      safe: ["pass", "No problems found. No scanner catches everything, so only open it if you were expecting it."],
+      suspicious: ["warn", "Be careful with this file."],
+      danger: ["fail", "Don't open this file."],
+    };
+    $button.on("click", function () {
+      $button.prop("disabled", true).text("Scanning...");
+      scanFiles(function (file) {
+        const level = LEVELS[file.level] || ["warn", file.error || "Couldn't scan this file."];
+        const $li = $("<li>").addClass(level[0]).append($("<b>").text(file.name), $("<span>").text(level[1])).appendTo($list);
+        (file.level === "safe" ? [] : file.reasons || []).slice(0, 3).forEach(function (reason) {
+          $("<small>").text(reason.title + ": " + reason.detail).appendTo($li);
+        });
+        // a bad file outranks what the email itself looked like
+        const $card = $view.children(".ver");
+        if (file.level === "danger" && !$card.hasClass("bad")) {
+          $card.replaceWith(verdict("bad", "Don't open the attachment!"));
+        } else if (file.level === "suspicious" && $card.hasClass("good")) {
+          $card.replaceWith(verdict("unsure", "Be careful"));
+        }
+      }, function (message) {
+        $button.remove();
+        $about.text(message || "Your files weren't saved.");
+      });
+    });
+    return $("<div>").addClass("scanbox").append($("<h2>").text("Attachments"), $list, $button, $about);
+  }
+
+  function emailView(email, output, leaveButton, rat, scanFiles) {
     const kind = verdictOf(output);
     const safe = kind === "safe";
     const $view = $("<div>").append(
@@ -530,6 +614,8 @@ jQuery(document).ready(function () {
         leaveButton()
       );
     }
+
+    if (scanFiles && parseList(email.attachments).length) $view.append(scanBox(scanFiles, $view));
 
     const $more = $("<details>").addClass("more").append($("<summary>").text("See details"));
     if (output.sender_description) {
@@ -598,6 +684,45 @@ jQuery(document).ready(function () {
 
     let isGmailDetailPage = isGmail && !isGmailSection;
 
+    // downloads the email's attachments from Gmail one at a time and has our server scan each one.
+    // each(file) runs after every file, then done(message)
+    function attachmentScanner(messageId) {
+      const MAX_FILES = 5;
+      const inGmail = function (args, then) {
+        chrome.scripting.executeScript(
+          { target: { tabId: currentTab.id }, world: "MAIN", func: fetchAttachment, args: args },
+          function (results) {
+            then(!chrome.runtime.lastError && results && results[0] ? results[0].result : null);
+          }
+        );
+      };
+      return function (each, done) {
+        inGmail([messageId, -1, 0], function (total) {
+          if (!total) return done("Couldn't get the attachments from Gmail, so they weren't scanned.");
+          (function next(number) {
+            if (number >= Math.min(total, MAX_FILES)) {
+              return done(total > MAX_FILES ? "Only the first " + MAX_FILES + " files were scanned. They weren't saved." : "");
+            }
+            inGmail([messageId, number, 10 * 1024 * 1024], function (file) {
+              if (!file || file.error) {
+                each(file || { name: "Attachment " + (number + 1) });
+                return next(number + 1);
+              }
+              const bytes = Uint8Array.from(atob(file.data), function (c) { return c.charCodeAt(0); });
+              $.ajax({
+                url: hostname + "api/scan/attachment", method: "POST", data: bytes, processData: false,
+                contentType: "application/octet-stream", headers: { "X-File-Name": encodeURIComponent(file.name) },
+              }).done(function (result) {
+                each(Object.assign({}, result, { name: file.name }));
+              }).fail(function (xhr) {
+                each({ name: file.name, error: (xhr.responseJSON || {}).error });
+              }).always(function () { next(number + 1); });
+            });
+          })(0);
+        });
+      };
+    }
+
     // "Take me back to safety": go back a page, or to a new tab if there's no history
     function leaveButton() {
       return $("<button>")
@@ -637,6 +762,7 @@ jQuery(document).ready(function () {
               const email = results[0].result;
               // the counter's ID for this email stays in the popup and is never sent to the server
               const emailId = email.messageId || (email.senderEmail + "|" + email.title);
+              const scanFiles = email.messageId ? attachmentScanner(email.messageId) : null;
               delete email.messageId;
 
               // the sender checks (SPF/DKIM/DMARC) and Reply-To live in the original headers; if this fails we just skip them
@@ -680,7 +806,7 @@ jQuery(document).ready(function () {
                     }
                     // only a clear "unsafe" verdict counts as a rat
                     const rat = verdictOf(output) === "unsafe" ? { kind: "email", id: emailId } : null;
-                    showResult(emailView(email, output, leaveButton, rat));
+                    showResult(emailView(email, output, leaveButton, rat, scanFiles));
                     if (rat) Rats.record(rat.kind, rat.id);
                   }
                 ).fail(function () {

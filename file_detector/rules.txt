@@ -1,0 +1,107 @@
+# Cheztrap's rules: suspicious words to search for inside files.
+#
+# A line in [brackets] starts a group of words:
+#   [title | points | who | detail]
+#     title  = the warning's name shown on the page
+#     points = how many points the warning adds (once per group, not per word)
+#     who    = "programs" to only count it in files that can run, "pdf" to only
+#              count it in real PDFs, "macros" to only count it in Office macro
+#              code, or "all"
+#     detail = the sentence shown under the title (the words found are added after it)
+# Every line after that is one word or phrase in the group.
+# Capital letters don't matter. Lines starting with # are notes and are skipped.
+# After editing this file, restart the app.
+
+# 15 points: normal apps have a "start with Windows" setting, and tools like Autoruns
+# list startup entries, so on its own this isn't enough to call a program suspicious
+[Runs on every startup | 15 | programs | It contains instructions to start itself when the computer turns on]
+# Windows
+currentversion\run
+schtasks
+start menu\programs\startup
+# Linux
+crontab
+/etc/rc.local
+systemctl enable
+# Mac
+launchagents
+launchdaemons
+
+# Cryptominers use your computer to make money for someone else. These words are
+# the settings every miner needs (the pool it reports to, the algorithm it runs).
+[Secretly mines cryptocurrency | 50 | programs | It contains cryptocurrency-mining settings, which use your computer to make money for someone else]
+stratum+tcp://
+stratum+ssl://
+stratum2+tcp://
+xmrig
+--donate-level
+cryptonight
+supportxmr.com
+moneroocean.stream
+nanopool.org
+minexmr.com
+2miners.com
+nicehash.com
+
+# Info-stealers ask these sites "what's my public IP?" to learn where the victim is
+# before sending off the stolen data. Normal programs rarely need to.
+[Looks up your location | 25 | programs | It asks a website for your computer's public address, which info-stealing malware does before sending data home]
+api.ipify.org
+ifconfig.me
+ipinfo.io
+icanhazip.com
+checkip.amazonaws.com
+ip-api.com
+wtfismyip.com
+myexternalip.com
+checkip.dyndns.org
+ipwho.is
+geoplugin.net
+
+# Malware needs a place to get orders from and send stolen data to. Renting a server
+# is traceable, so it uses free paste sites and chat bots instead: it reads a paste
+# to learn its server's address, or posts what it stole to a Discord or Telegram bot.
+# Normal programs don't talk to these from inside their code.
+[Takes orders from a paste site or chat bot | 30 | programs | It talks to a paste site or chat bot from inside its code, which malware uses to get orders and send stolen data]
+pastebin.com/raw
+paste.ee/r/
+hastebin.com/raw
+rentry.co/
+discord.com/api/webhooks
+discordapp.com/api/webhooks
+api.telegram.org/bot
+
+# PDFs can carry commands that run as soon as the PDF is opened. Normal PDFs (forms,
+# reports, scans) almost never need them.
+[Runs code when opened | 25 | pdf | This PDF contains JavaScript, which can run when it's opened]
+/javascript
+
+[Launches other programs | 40 | pdf | This PDF can start another program or file on your computer]
+/launch
+
+# Office macros (checked only in a document's macro code, after it's unsquished).
+# These are what a bad macro does after "Enable Content" is clicked.
+[Macro downloads files | 30 | macros | The macro can download files from the internet]
+urldownloadtofile
+msxml2.xmlhttp
+msxml2.serverxmlhttp
+winhttp.winhttprequest
+adodb.stream
+.responsebody
+
+[Macro starts other programs | 30 | macros | The macro can start other programs on your computer]
+wscript.shell
+shell.application
+powershell
+cmd.exe
+cmd /c
+mshta
+certutil
+regsvr32
+rundll32
+win32_process
+
+[Macro hides what it does | 15 | macros | The macro uses tricks to hide its real code]
+chrw(
+strreverse
+frombase64string

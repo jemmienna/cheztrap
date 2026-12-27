@@ -65,6 +65,7 @@ Both endpoints take form data and return JSON.
 | Endpoint | Checks | Main fields |
 | --- | --- | --- |
 | `POST /api/check/website` | A website | `url` (required), `pageTitle`, `pageDescription`, `pageText`, `pageForms` |
+| `POST /api/scan/attachment` | One attachment, up to 10 MB | the file's bytes as the request body, and its name in the `X-File-Name` header |
 | `POST /api/check/result/gmail` | An email | `title`, `bodyText`, `senderName`, `senderEmail`, `links`, `attachments`, `authResults`, `replyTo` |
 
 `links`, `attachments` and `pageForms` are JSON lists sent as text. For example:

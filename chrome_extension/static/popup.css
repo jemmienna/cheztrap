@@ -458,6 +458,12 @@ body{
     cursor: pointer;
 }
 
+.leave.scan{ margin-top: 10px; }
+.leave:disabled{ opacity: .6; cursor: default; }
+.scanbox{ margin-top: 20px; }
+.scanbox .checks:empty{ display: none; }
+.scanbox .checks b, .scanbox .checks small{ overflow-wrap: anywhere; }
+
 .leave:active{
     transform: translate(4px, 4px);
     box-shadow: none;
