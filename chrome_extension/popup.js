@@ -368,9 +368,17 @@ jQuery(document).ready(function () {
   }
 
   // "Why it looks off" / "Why it looks safe" above the evidence table
-  function whyHeading(safe) {
-    return $("<h2>").text(safe ? "Why it looks safe" : "Why it looks off");
+  function whyHeading(kind) {
+    return $("<h2>").text({ safe: "Why it looks safe", careful: "What we found", unsafe: "Why it looks off" }[kind]);
   }
+
+  // "safe", "careful" (not sure) or "unsafe". Older servers only send is_safe
+  function verdictOf(output) {
+    if (["safe", "careful", "unsafe"].indexOf(output.verdict) !== -1) return output.verdict;
+    return output.is_safe === true ? "safe" : "unsafe";
+  }
+  const CARD = { safe: "good", careful: "unsure", unsafe: "bad" };
+  const CALLED = { safe: "safe", careful: "one to be careful with", unsafe: "NOT safe" };
 
   // paypal.com for both paypal.com and mail.paypal.com (and paypal.co.uk style addresses), like the server does
   function baseDomain(host) {
@@ -479,9 +487,10 @@ jQuery(document).ready(function () {
   // the email result: verdict, summary and the key evidence table up front; the sender's description and
   // a deeper explanation of every check behind "See details"
   function emailView(email, output, leaveButton, rat) {
-    const safe = output.is_safe === true;
+    const kind = verdictOf(output);
+    const safe = kind === "safe";
     const $view = $("<div>").append(
-      verdict(safe ? "good" : "bad", safe ? "Looks safe" : "This email may NOT be safe!"),
+      verdict(CARD[kind], { safe: "Looks safe", careful: "Be careful", unsafe: "This email may NOT be safe!" }[kind]),
       // who it's from, the way Gmail's inbox list shows it (e.g. "GitHub", "Venmo"), flagged when it's an impostor
       $("<div>").addClass("url").text(
         (email.senderName || email.senderEmail || email.title || "Gmail") + (output.impersonating && !safe ? " (pretending)" : "")
@@ -489,6 +498,7 @@ jQuery(document).ready(function () {
       // a short take on whether it's safe; the table below gives the reasons. Older servers write a whole
       // paragraph, so only its first sentence is shown
       $("<p>").addClass("sum").text(
+        kind === "careful" ? output.careful_reason || output.reason || "" :
         Array.isArray(output.checks) ? output.reason || "" : (output.reason || "").split(/(?<=[.!?])\s+/)[0]
       )
     );
@@ -501,9 +511,17 @@ jQuery(document).ready(function () {
           return { label: "Red flag", status: "fail", text: text, short: text };
         }));
     const rows = checks.filter(function (c) { return c.label && c.label !== "Also noticed"; });
-    if (rows.length) $view.append(whyHeading(safe), evidenceTable(safe ? rows : failuresFirst(rows)));
+    if (rows.length) $view.append(whyHeading(kind), evidenceTable(safe ? rows : failuresFirst(rows)));
 
-    if (!safe) {
+    if (kind === "careful") {
+      $view.append(
+        $("<p>").addClass("todo").append(
+          $("<b>").text("What to do: "),
+          "Before you click a link, open a file or reply, ask the sender about it another way, like a text or call."
+        )
+      );
+    }
+    if (kind === "unsafe") {
       $view.append(
         $("<p>").addClass("todo").append(
           $("<b>").text("What to do: "),
@@ -528,7 +546,7 @@ jQuery(document).ready(function () {
       "Wrong verdict on an email",
       "Cheztrap said the email from " + (from || "an unknown sender") +
         (email.title ? ' (subject: "' + email.title + '")' : "") +
-        " is " + (safe ? "safe" : "NOT safe") + ", but I think that's wrong.\n\nWhy I think so: ",
+        " is " + CALLED[kind] + ", but I think that's wrong.\n\nWhy I think so: ",
       rat
     ));
   }
@@ -661,7 +679,7 @@ jQuery(document).ready(function () {
                       return;
                     }
                     // only a clear "unsafe" verdict counts as a rat
-                    const rat = output.is_safe === false ? { kind: "email", id: emailId } : null;
+                    const rat = verdictOf(output) === "unsafe" ? { kind: "email", id: emailId } : null;
                     showResult(emailView(email, output, leaveButton, rat));
                     if (rat) Rats.record(rat.kind, rat.id);
                   }
@@ -700,16 +718,25 @@ jQuery(document).ready(function () {
             "Don't log in, pay or download anything yet. Try again in a few minutes."));
           return;
         }
-        const safe = output.is_safe === true;
+        const kind = verdictOf(output);
+        const safe = kind === "safe";
         const $view = $("<div>").append(
-          verdict(safe ? "good" : "bad", safe ? "Website is safe!" : "Rat territory!"),
+          verdict(CARD[kind], { safe: "Website is safe!", careful: "Be careful", unsafe: "Rat territory!" }[kind]),
           $("<div>").addClass("url").text(urlElement.hostname),
-          $("<p>").addClass("sum").text(output.reason || "")
+          $("<p>").addClass("sum").text((kind === "careful" && output.careful_reason) || output.reason || "")
         );
         // the main table: Domain, Domain age, Payment, Prices, Language, Contact info, Reviews, Security.
         // servers that don't send checks yet get the two the extension can work out itself
         const checks = Array.isArray(output.checks) ? output.checks : localSiteChecks();
-        if (checks.length) $view.append(whyHeading(safe), evidenceTable(safe ? checks : failuresFirst(checks)));
+        if (checks.length) $view.append(whyHeading(kind), evidenceTable(safe ? checks : failuresFirst(checks)));
+        if (kind === "careful") {
+          $view.append(
+            $("<p>").addClass("todo").append(
+              $("<b>").text("What to do: "),
+              "Don't log in, pay or download anything unless you're sure this is the right site."
+            )
+          );
+        }
 
         const $facts = facts([
           ["Website type", output.website_type],
@@ -735,13 +762,13 @@ jQuery(document).ready(function () {
               )
           );
         }
-        if (!safe) $view.append(leaveButton());
+        if (kind === "unsafe") $view.append(leaveButton());
         if (!safe && hasMore) $view.append($more);
         // only a clear "unsafe" verdict counts as a rat; the page is identified by its URL without the query string
-        const rat = output.is_safe === false ? { kind: "site", id: urlElement.origin + urlElement.pathname } : null;
+        const rat = kind === "unsafe" ? { kind: "site", id: urlElement.origin + urlElement.pathname } : null;
         showResult($view.append(wrongLink(
           "Wrong verdict on a site",
-          "Cheztrap said " + urlElement.hostname + " is " + (safe ? "safe" : "NOT safe") +
+          "Cheztrap said " + urlElement.hostname + " is " + CALLED[kind] +
             ", but I think that's wrong.\n\nWhy I think so: ",
           rat
         )));

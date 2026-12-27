@@ -757,6 +757,8 @@
                         } else if (res.is_safe === true && res.limited === true) {
                             // nothing bad found, but only the address was checked
                             show('unsure', "Couldn't fully check", "We could only check the address, not the page itself, so we can't tell you it's safe. If you open it, run the Cheztrap extension before you type or download anything.");
+                        } else if (res.verdict === 'careful') {
+                            show('unsure', 'Be careful', res.careful_reason, meta);
                         } else if (res.is_safe === true) {
                             show('good', 'Website is Safe!', res.reason || 'Nothing suspicious here. Browse on.', meta);
                         } else {

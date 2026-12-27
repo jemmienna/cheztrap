@@ -75,6 +75,8 @@ curl -d "url=https://example.com" http://127.0.0.1:8000/api/check/website
 
 The response includes `is_safe`, `reason` and usually `checks`, the rows shown in the results table.
 
+`verdict` is what people see: `safe`, `careful` or `unsafe`. `careful` means Cheztrap isn't sure, for example when an email looks fine but has a `.zip` file it can't look inside. `careful_reason` says why. `is_safe` is still the plain yes or no underneath.
+
 ## Correcting a verdict
 
 Add the site or sender to `verdict_overrides.json`. Changes apply without a restart.
