@@ -1,5 +1,5 @@
-//const hostname = "https://cheztrap.com/";
-const hostname = "http://127.0.0.1:8000/";
+const hostname = "https://cheztrap.com/";
+//const hostname = "http://127.0.0.1:8000/";
 const contactUrl = "https://cheztrap.com/contact";
 
 // our own site: always safe (same answer the server gives in home.py)
