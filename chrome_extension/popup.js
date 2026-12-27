@@ -112,21 +112,23 @@ jQuery(document).ready(function () {
   }
 
   // runs inside the Gmail tab: describes the open email once it has finished loading, or returns null if it hasn't
-  // skipPictures: don't hold up an email that has plenty of text just because a picture is slow
-  function loadedEmail(skipPictures) {
+  // waitedAWhile: stop holding up an email that has plenty of text and a slow picture, or that has no text at all
+  function loadedEmail(waitedAWhile) {
     const shown = Array.from(document.querySelectorAll("div.adn")).filter(function (m) {
       return m.getClientRects().length > 0;
     });
     const bodies = shown.map(function (m) { return m.querySelector(".a3s"); }).filter(Boolean);
     const senders = shown.map(function (m) { return m.querySelector("span.gD[email]"); }).filter(Boolean);
     if (!bodies.length || !senders.length) return null;
+    const hasFiles = shown.some(function (m) { return m.querySelector(".aV3"); });
     // pictures have no size until they load, and their size decides whether the email needs a screenshot
     const loaded = bodies.every(function (body) {
       const images = Array.from(body.querySelectorAll("img"));
       const text = body.innerText.trim();
-      if (skipPictures && text.length >= 400) return true;
+      if (waitedAWhile && text.length >= 400) return true;
       // lazy pictures further down don't load until they're scrolled to, so waiting for them is pointless
-      return (text || images.length) && images.every(function (img) { return img.complete || img.loading === "lazy"; });
+      // some emails have no text, only attachments; those are ready once the attachments show
+      return (text || images.length || hasFiles || waitedAWhile) && images.every(function (img) { return img.complete || img.loading === "lazy"; });
     });
     if (!loaded) return null;
     return location.href + "|" + bodies.map(function (body) { return body.innerText.length; }).join(",");
