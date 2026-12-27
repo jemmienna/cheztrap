@@ -285,25 +285,54 @@ def sender_auth(auth_results, sender_domain):
        return 'failed', results
    return 'partial', results
 
-# when the sender's domain was registered (from public RDAP records); brand-new domains are a classic phishing sign
-_registered = {}
-def domain_registered(domain):
-   if domain in _registered:
-       return _registered[domain]
+# a domain's public registration record (RDAP): when it was created and the company it was registered through.
+# Either can be None when the record doesn't say, and nothing is guessed
+_records = {}
+def domain_record(domain):
+   if domain in _records:
+       return _records[domain]
    if not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,}', domain):
-       return None
+       return None, None
    try:
        response = requests.get(f"https://rdap.org/domain/{domain}", timeout=4)
        if not response.ok:
-           return None
-       for event in response.json().get('events', []):
+           return None, None
+       data = response.json()
+   except (requests.RequestException, ValueError):
+       return None, None
+   created = registrar = None
+   try:
+       for event in data.get('events', []):
            if event.get('eventAction') == 'registration':
                created = datetime.fromisoformat(event['eventDate'].replace('Z', '+00:00')).date()
-               _registered[domain] = created
-               return created
-   except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+               break
+   except (ValueError, KeyError, TypeError, AttributeError):
        pass
-   return None
+   try:
+       for entity in data.get('entities', []):
+           if 'registrar' in entity.get('roles', []):
+               # contact details are a list of [name, options, type, value]; "fn" is the company's name
+               names = [item[3] for item in entity['vcardArray'][1] if item[0] == 'fn' and isinstance(item[3], str)]
+               registrar = names[0].strip()[:80] or None if names else None
+               break
+   except (KeyError, IndexError, TypeError, AttributeError):
+       pass
+   if created or registrar:
+       _records[domain] = (created, registrar)
+   return created, registrar
+
+# brand-new domains are a classic phishing sign
+def domain_registered(domain):
+   return domain_record(domain)[0]
+
+# the registrar and creation date shown under "See details". Left out on shared platforms (like sites.google.com),
+# where they describe the platform and not whoever made the page
+def domain_facts(host):
+   if is_ip(host) or is_shared_platform(host):
+       return {}
+   created, registrar = domain_record(base_domain(host))
+   facts = {'registrar': registrar, 'domain_created': f"{created:%B} {created.day}, {created.year}" if created else None}
+   return {key: value for key, value in facts.items() if value}
 
 def address_in(text):
    match = re.search(r'[\w.+-]+@([\w-]+(?:\.[\w-]+)+)', text or "")
@@ -766,6 +795,7 @@ def check_website():
            'reason': override.get('reason') or (f"We've checked {host} by hand, and it's safe." if override['is_safe']
                                                 else f"We've confirmed that {host} is a scam site."),
            'checks': website_checks(url, host, {}),
+           **domain_facts(host),
        }
 
    # facts we check ourselves first, so the AI weighs them (forms come from the extension; older versions don't send them)
@@ -796,6 +826,7 @@ def check_website():
    if well_known is True and data.get('fun_fact'):
        output['fun_fact'] = data['fun_fact']
    output['checks'] = website_checks(url, host, data.get('signals'))
+   output.update(domain_facts(host))
    # true when we couldn't see the page and don't know the site, so the website doesn't call it safe
    output['limited'] = is_limited_check(host, page, is_safe_in_chatgpt, well_known)
    return output

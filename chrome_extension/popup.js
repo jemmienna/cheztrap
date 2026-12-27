@@ -642,7 +642,12 @@ jQuery(document).ready(function () {
         const checks = Array.isArray(output.checks) ? output.checks : localSiteChecks();
         if (checks.length) $view.append(whyHeading(safe), evidenceTable(safe ? checks : failuresFirst(checks)));
 
-        const $facts = facts([["Website type", output.website_type]]);
+        const $facts = facts([
+          ["Website type", output.website_type],
+          // from public domain records, not the AI
+          ["Registrar", output.registrar],
+          ["Created", output.domain_created],
+        ]);
         // what kind of site it is and what each check means, under "See details";
         // on a safe site it sits above the fun fact, on a risky one below "Take me back to safety"
         const $more = $("<details>").addClass("more").append($("<summary>").text("See details"));
