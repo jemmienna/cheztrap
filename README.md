@@ -68,6 +68,7 @@ People are told apart by a scrambled IP address, so a VPN or another network get
 | Path | What it is |
 | --- | --- |
 | `home.py` | The server: page routes, checks and AI prompts |
+| `site_reader.py` | Opens a page typed on the website, safely, and reads what it shows |
 | `limits.py` | Daily limits, the spending cap and the website cache |
 | `chrome_extension/popup.js` | Reads the page or email and shows the result |
 | `chrome_extension/rats.js` | The "Rats caught" counter, stored only in your browser |
@@ -124,6 +125,7 @@ These are free, because the AI is faked:
 
 ```bash
 python tests/limits_test.py            # daily limits, spending cap, cache
+python tests/site_reader_test.py       # opening pages safely, redirects, hidden text
 python tests/careful_test.py           # safe, careful and unsafe verdicts
 python tests/ai_outage_test.py         # what happens when OpenAI is down
 python tests/email_privacy_test.py     # personal details are removed

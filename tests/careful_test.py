@@ -8,6 +8,7 @@ from datetime import date, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import no_limits, home
 home.domain_facts = lambda host: {}
+home.read_site = lambda url: None # never open real pages
 home.load_overrides = lambda kind: {}
 OLD, NEW = date(2005, 1, 1), date.today() - timedelta(days=5)
 client, results = home.app.test_client(), []

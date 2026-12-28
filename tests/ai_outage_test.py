@@ -10,6 +10,7 @@ import no_limits, httpx, home
 home.app.logger.setLevel(logging.CRITICAL)
 home.domain_registered = lambda domain: None
 home.domain_facts = lambda host: {}
+home.read_site = lambda url: None # never open real pages
 
 def raises(error):
     def fake(*args, **kwargs):

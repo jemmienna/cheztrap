@@ -21,6 +21,7 @@ home.app.logger.setLevel(logging.CRITICAL)
 def blocked(*args, **kwargs):
     raise AssertionError("a test tried to use the internet")
 home.requests.get = blocked
+home.read_site = lambda url: None
 home.domain_registered, home.domain_facts, home.load_overrides = lambda d: None, lambda h: {}, lambda k: {}
 
 # stands in for OpenAI, one step below get_completion, so the real spending code runs
