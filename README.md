@@ -77,7 +77,7 @@ People are told apart by a scrambled IP address, so a VPN or another network get
 
 ## API
 
-Both endpoints take form data and return JSON.
+These endpoints take form data and return JSON. `GET /api/usage` returns how many checks you have left today.
 
 | Endpoint | Checks | Main fields |
 | --- | --- | --- |

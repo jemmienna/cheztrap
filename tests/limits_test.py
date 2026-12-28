@@ -99,6 +99,20 @@ code, o = site()
 expect("the limit resets the next day", code == 200 and o["usage"]["remaining"] == 9, o)
 expect("yesterday's codes and keys are deleted", {d for d, in query("SELECT day FROM checks UNION SELECT day FROM daily_key")} == {"2026-12-31"})
 
+print("-- checks left when the home page loads")
+fresh(NOON)
+def left(ip="198.51.100.7", headers={}):
+    response = home.app.test_client().get("/api/usage", headers={"X-Real-IP": ip, **headers})
+    return response.get_json(), response.headers.get("Cache-Control")
+expect("a new visitor has all 10, and it's never cached", left()[0]["usage"]["remaining"] == 10 and "message" not in left()[0] and left()[1] == "no-store", left())
+site()
+expect("after 1 check it says 9, and asking doesn't use one up", [left()[0]["usage"]["remaining"] for _ in range(3)] == [9, 9, 9])
+[site() for _ in range(9)]
+expect("at 0 it says when more come and offers the extension", all(t in left()[0].get("message", "") for t in ("all 10 free checks", "about 12 hours", "Chrome extension to get 30")), left())
+expect("a blocked website check offers the extension and still warns", all(t in site()[1]["error"] for t in ("wasn't checked", "Chrome extension")))
+[email() for _ in range(30)]
+expect("extension users aren't told to download it", "Chrome extension" not in email()[1]["error"] and "wasn't checked" in email()[1]["error"])
+
 print("-- getting around it")
 fresh()
 browser = home.app.test_client()

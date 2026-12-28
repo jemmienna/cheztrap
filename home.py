@@ -55,12 +55,20 @@ def can_show_partial():
 def not_billed(error):
    return isinstance(error, (openai.OpenAIError, limits.SpendingCapReached, limits.LimitsUnavailable)) and not isinstance(error, openai.APITimeoutError)
 
-# the answer when someone has used up their checks for the day. There's no verdict in it
+# what to say when someone has used up their checks for the day
+def used_up_message(usage, warning=""):
+   message = (f"You've used all {plural(usage['limit'], 'free check')} for today. "
+              f"You'll get more in about {plural(usage['resets_in_hours'], 'hour')}.{warning}")
+   # people using the extension already have it
+   if limits.visitor(request)[0] == 'website':
+       message += (f" Need more now? Download the Chrome extension to get {limits.CHECKS_PER_DAY['extension']} "
+                   "more detailed checks a day.")
+   return message
+
+# the answer to a check when there are none left. There's no verdict in it
 def limit_reached(usage):
-   hours = plural(usage['resets_in_hours'], 'hour')
-   return {'error': f"You've used all {plural(usage['limit'], 'free check')} for today. You'll get more in about {hours}. "
-                    "This one wasn't checked, so be careful with it until then.",
-           'limit_reached': True, 'usage': usage}, 429
+   warning = " This one wasn't checked, so be careful with it until then."
+   return {'error': used_up_message(usage, warning), 'limit_reached': True, 'usage': usage}, 429
 
 # the usage file can't be opened, so we can't tell whether we're allowed to spend anything
 def limits_broken(error):
@@ -1124,6 +1132,19 @@ def check_website():
    limits.remember(cache_key, output)
    return {**output, 'usage': usage}
 
+
+# how many checks this person has left, for the home page to show when it loads. Asking doesn't use one up
+@app.route('/api/usage')
+def checks_left():
+   try:
+       usage = limits.current_usage(limits.visitor(request))
+   except limits.LimitsUnavailable as error:
+       return limits_broken(error)
+   answer = {'usage': usage}
+   if usage['remaining'] == 0:
+       answer['message'] = used_up_message(usage)
+   # never saved by the browser or Cloudflare, since it's different for everyone
+   return answer, 200, {'Cache-Control': 'no-store'}
 
 @app.route('/')
 def home():

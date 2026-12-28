@@ -710,6 +710,16 @@
                 if (usage) $('<div class="hb_meta">').text(usage.remaining + ' of ' + usage.limit + ' checks left today').appendTo($body);
             }
 
+            // on page load, show how many checks are left once at least one has been used today
+            let checking = false;
+            $.get('/api/usage').done(function(res){
+                if (checking) return; // a check was started before this arrived
+                if (res.message) show('idle', "That's all for today", res.message);
+                else if (res.usage.remaining < res.usage.limit) {
+                    show('idle', 'Waiting for a site', 'Type an address, then click the cheese icon.', '', res.usage);
+                }
+            });
+
             // "See how it works": pop the browser and put the cursor in the address bar
             $('#try_btn').click(function(){
                 $box.removeClass('pop');
@@ -745,6 +755,7 @@
                     return;
                 }
 
+                checking = true;
                 show('loading', 'Sniffing...', 'Checking ' + url + ' for rats.');
 
                 // same server that served this page, so localhost tests the local code
