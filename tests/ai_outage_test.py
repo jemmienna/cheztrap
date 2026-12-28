@@ -6,7 +6,7 @@ The rule: never say "safe", never invent a verdict, and still show the checks th
 import contextlib, io, json, logging, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import httpx, home
+import no_limits, httpx, home
 home.app.logger.setLevel(logging.CRITICAL)
 home.domain_registered = lambda domain: None
 home.domain_facts = lambda host: {}

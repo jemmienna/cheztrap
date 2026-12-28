@@ -15,8 +15,9 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, date
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as JobTimeout
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as JobTimeout, wait
 import time
+import limits
 
 app = Flask(__name__)
 CORS(app)
@@ -38,7 +39,10 @@ def read_verdict(ai_response):
    return data
 
 # the summary shown when only our own checks ran. It never says safe
-def unavailable_reason(checks, thing):
+def unavailable_reason(checks, thing, error=None):
+   if isinstance(error, limits.SpendingCapReached):
+       return (f"Cheztrap has used up its AI checks for now, so we can't tell you if this {thing} is safe. "
+               "Here's what we could check. Try again later.")
    if any(row['status'] == 'fail' for row in checks):
        return "Our AI check isn't working right now, so this isn't a full check. Our other checks found warning signs, so be careful."
    return f"Our AI check isn't working right now, so we can't tell you if this {thing} is safe. Here's what we could check."
@@ -47,7 +51,27 @@ def unavailable_reason(checks, thing):
 def can_show_partial():
    return request.form.get('partial') == 'true'
 
-def get_completion(prompt, model="gpt-6-luna", json_mode=False, images=None):
+# did an AI call fail without costing anything? A call that timed out may still be charged
+def not_billed(error):
+   return isinstance(error, (openai.OpenAIError, limits.SpendingCapReached, limits.LimitsUnavailable)) and not isinstance(error, openai.APITimeoutError)
+
+# the answer when someone has used up their checks for the day. There's no verdict in it
+def limit_reached(usage):
+   hours = plural(usage['resets_in_hours'], 'hour')
+   return {'error': f"You've used all {plural(usage['limit'], 'free check')} for today. You'll get more in about {hours}. "
+                    "This one wasn't checked, so be careful with it until then.",
+           'limit_reached': True, 'usage': usage}, 429
+
+# the usage file can't be opened, so we can't tell whether we're allowed to spend anything
+def limits_broken(error):
+   app.logger.error("Limits unavailable: %s", error)
+   return {'error': "Cheztrap can't check anything right now. Try again in a few minutes."}, 503
+
+AI_MODEL = "gpt-6-luna"
+# openai would also try again after a timeout, which can be charged twice, so get_completion does its own retries
+openai.max_retries = 0
+
+def get_completion(prompt, model=AI_MODEL, json_mode=False, images=None):
    # Prepare the messages for the API call; images (data URLs) are sent alongside the text when given.
    # They go before the text: with the text first, the AI often refuses to look ("I'm sorry, I can't assist with that")
    content = prompt
@@ -58,17 +82,32 @@ def get_completion(prompt, model="gpt-6-luna", json_mode=False, images=None):
    messages = [{"role": "user", "content": content}]
    # json_mode makes the model always return valid JSON (no ```json fences)
    extra = {"response_format": {"type": "json_object"}} if json_mode else {}
-   # Make the API call
-   response = openai.chat.completions.create(
-       model=model,
-       messages=messages,
-       temperature=0, # only allowed while Luna's thinking is off
-       timeout=AI_SECONDS,
-       # thinking is off because it was slower and called some real emails scams.
-       # "fast" costs twice as much but takes about half a second off each check
-       extra_body={"reasoning_effort": "none", "service_tier": "fast"},
-       **extra
-   )
+   # every paid call goes through here, so this is where the spending cap is enforced
+   reservation = limits.reserve(prompt, len(images or []))
+   for wait_before_retry in (0.5, 1, None):
+       try:
+           # Make the API call
+           response = openai.chat.completions.create(
+               model=model,
+               messages=messages,
+               temperature=0, # only allowed while Luna's thinking is off
+               timeout=AI_SECONDS,
+               # thinking is off because it was slower and called some real emails scams.
+               # "fast" costs twice as much but takes about half a second off each check (its price is in limits.py)
+               extra_body={"reasoning_effort": "none", "service_tier": "fast", "max_completion_tokens": limits.MAX_ANSWER_TOKENS},
+               **extra
+           )
+           break
+       except openai.OpenAIError as error:
+           temporary = isinstance(error, (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError))
+           if temporary and not_billed(error) and wait_before_retry:
+               time.sleep(wait_before_retry)
+               continue
+           if not_billed(error):
+               limits.settle(reservation, 0)
+           raise
+   if response.usage:
+       limits.settle(reservation, limits.price(response.usage.prompt_tokens, response.usage.completion_tokens))
    # Return the content of the response
    return response.choices[0].message.content
 
@@ -562,6 +601,12 @@ def website_verdict(is_safe, findings, checks, limited):
 
 @app.route('/api/check/result/gmail', methods = ["POST"])
 def check_result_gmail():
+    try:
+        ticket, usage = limits.take_check(limits.visitor(request))
+    except limits.LimitsUnavailable as error:
+        return limits_broken(error)
+    if not ticket:
+        return limit_reached(usage)
     ai_deadline = time.monotonic() + AI_SECONDS
 
     title = request.form.get("title", "")
@@ -791,13 +836,18 @@ Respond with a JSON object with these keys:
         # so removed text never affects the verdict
         prompt = build_email_prompt(title, bodyText, ai_sender_name, ai_attachments, link_texts, alt_text)
         ai_response = answer(first_job if prompt == first_prompt and not injection_found else pool.submit(judge, prompt))
-        print("ai response: ", ai_response)
         data = read_verdict(ai_response)
     except AI_ERRORS as error:
         # carry on with the checks that don't need AI. An injection still counts if a cleaning call found one before things
         # went wrong, or if the email copies our own answer format
-        app.logger.error("AI email check failed: %s: %s", type(error).__name__, str(error)[:200])
-        ai_failed, data = True, {}
+        # only the kind of error is logged, since its text could quote the email
+        app.logger.error("AI email check failed: %s", type(error).__name__)
+        ai_failed, data, ai_error = True, {}, error
+        # it only counts towards the person's limit if some of it was paid for
+        jobs = (fields_job, title_job, body_job, first_job)
+        wait(jobs, timeout=min(3, max(0, ai_deadline - time.monotonic())))
+        if all(job.done() and not_billed(job.exception()) for job in jobs):
+            usage = limits.give_back(ticket) or usage
         injection_found = 'is_safe' in original_text.lower() or any(
             job.done() and not job.exception() and job.result()[-1] for job in (fields_job, title_job, body_job))
     finally:
@@ -885,7 +935,7 @@ Respond with a JSON object with these keys:
     if ai_failed and is_safe is not False:
         if not can_show_partial():
             return {'error': "The AI check is unavailable"}, 503
-        is_safe, reason = None, unavailable_reason(checks, 'email')
+        is_safe, reason = None, unavailable_reason(checks, 'email', ai_error)
 
     if override and checks[0]['label'] == 'Reviewed by Cheztrap':
         verdict, careful_reason = ('safe' if is_safe else 'unsafe'), None
@@ -915,6 +965,7 @@ Respond with a JSON object with these keys:
         'prompt_injection': injection_found or data.get('prompt_injection') is True,
         # older popups only read red_flags, so keep sending the combined list
         'red_flags': list(dict.fromkeys(found_flags + ai_flags))[:6],
+        'usage': usage,
     }
     return output
     # return render_template('/check_result_gmail.html', is_safe_in_chatgpt=is_safe_in_chatgpt)
@@ -1020,30 +1071,42 @@ def check_website():
 
    # asks chatgpt if the website is trustable or not
    prompt = build_prompt(url, stripped_url, page, findings)
+
+   # the same question was answered a little while ago: reuse that, and don't count it
+   cache_key = limits.cache_key(AI_MODEL, prompt, urlparse(url).scheme, host, str(registered))
+   recent = limits.cached(cache_key)
+   try:
+       if recent:
+           return {**recent, 'usage': limits.current_usage(limits.visitor(request))}
+       ticket, usage = limits.take_check(limits.visitor(request))
+   except limits.LimitsUnavailable as error:
+       return limits_broken(error)
+   if not ticket:
+       return limit_reached(usage)
+
    pool = ThreadPoolExecutor(max_workers=1)
    try:
        ai_response = pool.submit(get_completion, prompt, json_mode=True).result(
            timeout=max(0, ai_deadline - time.monotonic()))
-       print("ai response: ", ai_response)
-       print("output:", type(ai_response))
 
        # gets chatgpt's response
        data = read_verdict(ai_response)
    except AI_ERRORS as error:
        # show what we could check ourselves, without a verdict
        app.logger.error("AI website check failed: %s: %s", type(error).__name__, str(error)[:200])
+       # it only counts towards the person's limit if it was paid for
+       if not_billed(error):
+           usage = limits.give_back(ticket) or usage
        if not can_show_partial():
            return {'error': "The AI check is unavailable"}, 503
        checks = [check('Warning sign', 'fail', finding) for finding in findings] + website_checks(url, host, {})
-       return {'is_safe': None, 'reason': unavailable_reason(checks, 'site'), 'ai_unavailable': True, 'checks': checks,
-               **domain_facts(host)}
+       return {'is_safe': None, 'reason': unavailable_reason(checks, 'site', error), 'ai_unavailable': True, 'checks': checks,
+               'usage': usage, **domain_facts(host)}
    finally:
        pool.shutdown(wait=False)
 
    is_safe_in_chatgpt = data.get('is_safe')
    reason_in_chatgpt = data.get('reason')
-   print(data)
-   print(type(data))
 
    # only pass on what we chose to show. Company facts like founders, headquarters or traffic would come from the AI's
    # memory, and it makes them up for sites it doesn't know
@@ -1058,7 +1121,8 @@ def check_website():
    # true when we couldn't see the page and don't know the site, so the website doesn't call it safe
    output['limited'] = is_limited_check(host, page, is_safe_in_chatgpt, well_known)
    output['verdict'], output['careful_reason'] = website_verdict(is_safe_in_chatgpt, findings, output['checks'], output['limited'])
-   return output
+   limits.remember(cache_key, output)
+   return {**output, 'usage': usage}
 
 
 @app.route('/')

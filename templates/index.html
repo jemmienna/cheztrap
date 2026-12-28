@@ -700,13 +700,14 @@
             const warning = '<svg width="30" height="27" viewBox="0 0 34 30" aria-hidden="true"><path d="M17 3 L31 27 H3 Z" fill="#f8d84e" stroke="#2a211c" stroke-width="3" stroke-linejoin="round"/><path d="M17 11 V18" stroke="#2a211c" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="22.5" r="1.8" fill="#2a211c"/></svg>';
 
             // fills the Cheztrap panel; kind is idle / loading / good / unsure / bad
-            function show(kind, title, text, meta){
+            function show(kind, title, text, meta, usage){
                 const $body = $('#checker_result').attr('class', 'hb_popup_body hb_' + kind).empty();
                 const $title = $('<div class="hb_title">').text(title).appendTo($body);
                 if (kind === 'good') $title.prepend(shield);
                 if (kind === 'bad' || kind === 'unsure') $title.prepend(warning);
                 $('<div class="hb_text">').text(text).appendTo($body);
                 if (meta) $('<div class="hb_meta">').text(meta).appendTo($body);
+                if (usage) $('<div class="hb_meta">').text(usage.remaining + ' of ' + usage.limit + ' checks left today').appendTo($body);
             }
 
             // "See how it works": pop the browser and put the cursor in the address bar
@@ -753,20 +754,22 @@
                         if (res.ai_unavailable === true && res.is_safe !== false) {
                             // only our own checks ran, so list them instead of giving a verdict
                             const found = (res.checks || []).map(function(c){ return c.label + ': ' + (c.short || c.text); }).join(' · ');
-                            show('unsure', 'AI check unavailable', res.reason, found);
+                            show('unsure', 'AI check unavailable', res.reason, found, res.usage);
                         } else if (res.is_safe === true && res.limited === true) {
                             // nothing bad found, but only the address was checked
-                            show('unsure', "Couldn't fully check", "We could only check the address, not the page itself, so we can't tell you it's safe. If you open it, run the Cheztrap extension before you type or download anything.");
+                            show('unsure', "Couldn't fully check", "We could only check the address, not the page itself, so we can't tell you it's safe. If you open it, run the Cheztrap extension before you type or download anything.", '', res.usage);
                         } else if (res.verdict === 'careful') {
-                            show('unsure', 'Be careful', res.careful_reason, meta);
+                            show('unsure', 'Be careful', res.careful_reason, meta, res.usage);
                         } else if (res.is_safe === true) {
-                            show('good', 'Website is Safe!', res.reason || 'Nothing suspicious here. Browse on.', meta);
+                            show('good', 'Website is Safe!', res.reason || 'Nothing suspicious here. Browse on.', meta, res.usage);
                         } else {
-                            show('bad', 'Rat territory', res.reason || 'This site looks malicious. Leave before you click anything.', meta);
+                            show('bad', 'Rat territory', res.reason || 'This site looks malicious. Leave before you click anything.', meta, res.usage);
                         }
                     })
-                    .fail(function(){
-                        show('idle', "Couldn't check that one", 'Something went wrong on our end. Try again in a moment.');
+                    .fail(function(xhr){
+                        const answer = xhr.responseJSON || {};
+                        if (answer.limit_reached) show('idle', "That's all for today", answer.error);
+                        else show('idle', "Couldn't check that one", 'Something went wrong on our end. Try again in a moment.');
                     });
             })
 

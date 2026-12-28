@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import home
+import no_limits, home
 home.app.logger.setLevel(logging.CRITICAL)
 results = []
 

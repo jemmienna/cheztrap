@@ -4,3 +4,4 @@
 venv
 __pycache__/
 cheztrap-*.zip
+usage.db*

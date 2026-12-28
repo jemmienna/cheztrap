@@ -5,7 +5,7 @@ Run from the project folder:  venv/bin/python tests/email_privacy_test.py
 import contextlib, io, json, logging, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import home
+import no_limits, home
 home.app.logger.setLevel(logging.CRITICAL)
 home.domain_registered = lambda domain: None
 

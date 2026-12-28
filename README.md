@@ -47,11 +47,28 @@ Then open http://127.0.0.1:8000.
 
 The extension uses the live server by default. To use your local one, change `hostname` at the top of `chrome_extension/popup.js` to `http://127.0.0.1:8000/`, then reload the extension. Change it back before publishing.
 
+## Limits
+
+The server enforces these. Set any of them in `.env` and restart to change them; days start at midnight UTC.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `WEBSITE_CHECKS_PER_DAY` | 10 | Checks per person on the website |
+| `EXTENSION_CHECKS_PER_DAY` | 30 | Checks per person in the extension (websites and emails together) |
+| `SPENDING_CAP_PER_DAY` | 2 | Estimated dollars per day for everyone; after that, no AI calls |
+| `SPENDING_CAP_PER_MONTH` | 20 | The same per month |
+| `CACHE_HOURS` | 6 | How long a website result is reused. Reused results don't count. Emails are never saved |
+| `AI_INPUT_PRICE`, `AI_OUTPUT_PRICE` | 0.25, 1.00 | Dollars per million tokens. Update these if you change the model |
+| `USAGE_DB` | `usage.db` | Where the counts are kept |
+
+People are told apart by a scrambled IP address, so a VPN or another network gets around the personal limit, and people on one network share it. The spending cap still applies to everyone.
+
 ## Project layout
 
 | Path | What it is |
 | --- | --- |
 | `home.py` | The server: page routes, checks and AI prompts |
+| `limits.py` | Daily limits, the spending cap and the website cache |
 | `chrome_extension/popup.js` | Reads the page or email and shows the result |
 | `chrome_extension/rats.js` | The "Rats caught" counter, stored only in your browser |
 | `templates/`, `static/` | The website |
@@ -95,12 +112,22 @@ Add the site or sender to `verdict_overrides.json`. Changes apply without a rest
 
 ## Tests
 
-The tests check fictional phishing and real-looking emails, with and without prompt injections. They call OpenAI, so **each run uses API credits**. No emails are sent.
+The tests below check fictional phishing and real-looking emails, with and without prompt injections. These call OpenAI, so **each run uses API credits**. No emails are sent.
 
 ```bash
 python tests/baseline_test.py          # 16 emails, 3 times each
 python tests/email_injection_test.py   # a second set of 16 emails
 python tests/full_injection_test.py    # 32 injected emails, 3 times each
+```
+
+These are free, because the AI is faked:
+
+```bash
+python tests/limits_test.py            # daily limits, spending cap, cache
+python tests/careful_test.py           # safe, careful and unsafe verdicts
+python tests/ai_outage_test.py         # what happens when OpenAI is down
+python tests/email_privacy_test.py     # personal details are removed
+python tests/scan_test.py              # attachment scanning
 ```
 
 Add `--show` to either of the first two to print the emails without calling OpenAI. The baseline and full injection tests save their results in `tests/results/`.

@@ -7,6 +7,7 @@ Print the emails only:        venv/bin/python tests/baseline_test.py --show
 Calls the code in home.py directly (uses OpenAI credits); no email is sent. Results are saved in tests/results/.
 """
 import contextlib, csv, io, json, os, subprocess, sys
+import no_limits
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 

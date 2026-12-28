@@ -330,9 +330,24 @@ jQuery(document).ready(function () {
     $("#msg").text(lines[lineIndex]);
   }, 1100);
 
+  // how many checks are left today, from the server's last answer
+  let usage = null;
+  function usageNote() {
+    return usage ? $("<p>").addClass("note").text(usage.remaining + " of " + count(usage.limit, "check") + " left today") : null;
+  }
+
+  // the server didn't give a result: either today's checks are used up, or something broke. Never shown as safe
+  function checkFailed(xhr, title) {
+    const answer = xhr.responseJSON || {};
+    if (answer.limit_reached) showMessage("That's all for today", answer.error);
+    else showMessage(title, "Something went wrong on our end. Try again in a moment.");
+  }
+
   // swap the loading view for a finished result view; the "Rats caught" pill sits just above "Wrong verdict?"
   function showResult($content) {
     const $wrong = $content.find(".wrong");
+    if ($wrong.length) $wrong.before(usageNote());
+    else $content.append(usageNote());
     if ($wrong.length) $wrong.before(Rats.pill());
     else $content.append(Rats.pill());
     clearInterval(lineTimer);
@@ -799,9 +814,10 @@ jQuery(document).ready(function () {
                   hostname + "/api/check/result/gmail",
                   Object.assign({ partial: "true" }, email),
                   function (output) {
+                    usage = output.usage;
                     if (output.ai_unavailable === true && output.is_safe !== false) {
                       showResult(partialView((email.senderName || email.senderEmail || email.title || "Gmail") + (output.impersonating ? " (pretending)" : ""), output,
-                        "Don't click links, open files or reply yet. Try again in a few minutes."));
+                        "Don't click links, open files or reply yet. Try again later."));
                       return;
                     }
                     // only a clear "unsafe" verdict counts as a rat
@@ -809,8 +825,8 @@ jQuery(document).ready(function () {
                     showResult(emailView(email, output, leaveButton, rat, scanFiles));
                     if (rat) Rats.record(rat.kind, rat.id);
                   }
-                ).fail(function () {
-                  showMessage("Couldn't check this email", "Something went wrong on our end. Try again in a moment.");
+                ).fail(function (xhr) {
+                  checkFailed(xhr, "Couldn't check this email");
                 });
               }
             }
@@ -839,9 +855,10 @@ jQuery(document).ready(function () {
       }
 
       function showSite(output) {
+        usage = output.usage;
         if (output.ai_unavailable === true && output.is_safe !== false) {
           showResult(partialView(urlElement.hostname, output,
-            "Don't log in, pay or download anything yet. Try again in a few minutes."));
+            "Don't log in, pay or download anything yet. Try again later."));
           return;
         }
         const kind = verdictOf(output);
@@ -909,8 +926,8 @@ jQuery(document).ready(function () {
         // some pages (like the Chrome Web Store) can't be read, and then only the address is checked
         chrome.scripting.executeScript({ target: { tabId: currentTab.id }, func: readPage }, function (results) {
           const page = !chrome.runtime.lastError && results && results[0] && results[0].result ? results[0].result : {};
-          $.post(hostname + "/api/check/website", Object.assign({ url: currentUrl, partial: "true" }, page), showSite).fail(function () {
-            showMessage("Couldn't check this site", "Something went wrong on our end. Try again in a moment.");
+          $.post(hostname + "/api/check/website", Object.assign({ url: currentUrl, partial: "true" }, page), showSite).fail(function (xhr) {
+            checkFailed(xhr, "Couldn't check this site");
           });
         });
       }
