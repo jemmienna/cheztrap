@@ -365,10 +365,10 @@ body {
     }
 }
 
-/* the header stacks into two rows here, so push the hero down to clear it */
+/* the header is slimmer on small screens, so less room is needed above the content */
 @media (max-width: 720px){
     .sect1{
-        padding-top: 220px;
+        padding-top: 130px;
     }
 }
 

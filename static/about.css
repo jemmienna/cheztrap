@@ -323,9 +323,9 @@ body{
     }
 }
 
-/* the shared header stacks into two rows on small screens, so leave more room */
+/* the header is slimmer on small screens, so less room is needed above the content */
 @media (max-width: 720px){
     .ab_hero{
-        padding-top: 230px;
+        padding-top: 130px;
     }
 }

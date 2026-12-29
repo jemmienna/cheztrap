@@ -147,17 +147,41 @@
     outline-offset: 3px;
 }
 
-@media (max-width: 720px){
+/* phones: a slim header with the logo and every link on one row */
+@media (max-width: 800px){
     .site_header{
-        flex-direction: column;
-        padding-bottom: 14px;
+        gap: 6px;
+        padding: 8px clamp(10px, 3.2vw, 24px) 6px;
+    }
+    .site_header .sh_logo{
+        gap: clamp(4px, 1.4vw, 10px);
+    }
+    .site_header .sh_wedge{
+        width: clamp(25px, 7.8vw, 46px);
+        height: auto;
+    }
+    .site_header .sh_word{
+        font-size: clamp(.9rem, 4.6vw, 1.8rem);
+        letter-spacing: 0;
+        text-shadow: 2px 2px 0 var(--sh-rind);
     }
     .sh_nav{
-        justify-content: center;
+        flex-wrap: nowrap;
+        gap: 0;
     }
     .sh_nav a{
-        font-size: 1.05rem;
-        padding: 6px 14px;
+        font-size: clamp(.7rem, 3.5vw, 1.1rem);
+        padding: 8px clamp(3px, 1.3vw, 14px);
+        border-width: 2px;
+        white-space: nowrap;
+    }
+    .sh_nav a.sh_cta{
+        padding: 5px clamp(7px, 2.4vw, 16px);
+        margin-left: clamp(2px, 1vw, 6px);
+        box-shadow: 2px 2px 0 var(--sh-cheese-deep);
+    }
+    .sh_drip{
+        height: 44px;
     }
 }
 

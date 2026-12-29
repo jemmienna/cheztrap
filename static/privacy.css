@@ -71,10 +71,10 @@ body {
     font-size: 1.45rem;
 }
 
-/* the shared header stacks into two rows on small screens, so leave more room */
+/* the header is slimmer on small screens, so less room is needed above the content */
 @media (max-width: 720px){
     .container{
-        padding-top: 230px;
+        padding-top: 130px;
     }
 }
 
