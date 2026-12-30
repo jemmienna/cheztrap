@@ -759,6 +759,8 @@ body {
     border-radius: 999px;
     font-size: 16px;
     font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
 }
 
 .pv_page{
@@ -1615,6 +1617,12 @@ body {
         width: 50px;
         height: 50px;
         font-size: 26px;
+    }
+    /* smaller so the whole address fits on one line on phones */
+    .st_bar .pv_address{
+        margin-left: 4px;
+        padding: 0 10px;
+        font-size: 13px;
     }
     .st_store, .st_site{
         padding: 20px 18px;
